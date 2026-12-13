@@ -80,7 +80,11 @@ with tempfile.TemporaryDirectory() as temp:
     t.send(b'\r'); t.expect('Event: 20個搬出')
     t.send(b't'); text=t.expect('History: all scalars','消費体力','搬出済','Turn','Info')
     assert 'min=max' not in text
-    t.send(b'o'); t.expect('箱の個数','山の個数')
+    header = text.splitlines()[2]
+    assert header.count('Frame') == 1 and header.count('Turn') == header.count('Info') == 2
+    assert header.count('1:消費体力') == header.count('2:搬出済') == 2
+    t.send(b'o'); text = t.expect('箱の個数','山の個数')
+    assert text.splitlines()[2].count('箱の個数') == text.splitlines()[2].count('山の個数') == 2
     t.send(b'u'+HOME+b'b'); t.expect('focus=A/left','History: all scalars','b OUT')
     t.send(b'b'); t.expect('focus=B/right','History: all scalars')
     t.send(HOME+b'm'); t.expect('Frame 0/','Provisional score =','Case parameters','Frame scalars')
@@ -90,7 +94,9 @@ with tempfile.TemporaryDirectory() as temp:
     assert len(frames)==3 and frames[0]==frames[1]==frames[2],frames
     t.send(b'c'+b'g2\r'+b'c'); t.frames(2,2,2)
     t.send(HOME+b't'); t.resize(45,16); t.expect('History: all scalars')
-    t.send(b'ooo'); t.expect('columns 4/8','消費体力'); t.send(b'm'); t.expect('Provisional score')
+    t.send(b'ooo'); text = t.expect('columns 4/8','消費体力')
+    assert text.splitlines()[2].count('消費体力') == 2
+    t.send(b'm'); t.expect('Provisional score')
     t.send(b'\x1b'+b'\x1b'); t.resize(160,40); t.frames(0,0,0)
     t.send(b'\t'); t.expect('A/B cases','Winner','8886','9161')
     t.send(b'm'); t.expect('B-A = 275','Final score = 8886','Final score = 9161')

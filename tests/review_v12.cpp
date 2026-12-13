@@ -282,58 +282,170 @@ static void scalar_page_tests() {
             CHECK(w.view(side).static_page == 0 && w.view(side).scalar_page == 0);
     }
 }
-static void switch_tests() {
+static void paired_history_tests() {
     AppConfig cfg;
-    cfg.metric("value");
+    cfg.metric("value", {}, false);
+    cfg.static_metric("N", {}, false);
     std::vector<CaseData> a{sample(cfg, 8)}, b{sample(cfg, 3)};
-    a[0].frames[5].info = {50, "phase", "event", false};
+    for (auto *c : {&a[0], &b[0]})
+        for (std::size_t i = 0; i < c->frames.size(); ++i)
+            c->frames[i].info.turn = static_cast<std::int64_t>(i);
+    a[0].frames[5].info.phase = "phase";
+    a[0].frames[0].score = 6.0;
+    b[0].frames[0].score = 4.0;
+    for (auto &f : b[0].frames)
+        f.scalars[0] = 1.0;
+    b[0].static_scalars[0] = 33.0;
     Workbench w(cfg, a, b);
-    keys(w, "t");
-    w.key(Home, 30, 160);
-    keys(w, "jjjjj");
+    keys(w, "bct"); // Open from the shorter side while the board is in single-pane mode.
+    auto screen = w.render(160, 30);
+    const auto header = row(screen, 2);
+    CHECK(header.starts_with("Frame") && header.find("Frame", 1) == std::string::npos);
+    CHECK(header.substr(8, 75) == header.substr(84, 75));
+    CHECK(header.find("Turn") == std::string::npos && header.find("Info") != std::string::npos);
+    CHECK(row(screen, 1).find("[B] 0..2") != std::string::npos);
+    CHECK(row(screen, 10).starts_with(">7"));
+    CHECK(row(screen, 8).find("phase") != std::string::npos);
+    CHECK(row(screen, 8).substr(84).find_first_not_of(" -") == std::string::npos);
+    CHECK(row(screen, 3).substr(8, 75).find("10") != std::string::npos);
+    CHECK(row(screen, 3).substr(84).find("33") != std::string::npos);
+    const auto at = [&](std::string_view label, bool right) {
+        const auto pos = header.find(label, right ? 84 : 8);
+        CHECK(pos != std::string::npos);
+        return static_cast<int>(pos);
+    };
+    CHECK(bg(screen, at("score", false), 3) == 11 && bg(screen, at("score", true), 3) == 12);
+    CHECK(bg(screen, at("1:value", false), 3) == 12 && bg(screen, at("1:value", true), 3) == -1);
+    CHECK(bg(screen, at("1:value", true), 10) == 14);
+    CHECK(bg(screen, at("p1:N", false), 3) == -1 && bg(screen, at("p1:N", true), 3) == -1);
+    keys(w, "m");
+    CHECK(w.render(160, 30).plain().find("No frame 7") != std::string::npos);
     keys(w, "b");
-    auto text = w.render(160, 30).plain();
-    CHECK(text.find("focus=B/right") != std::string::npos && text.find("History:") != std::string::npos);
-    CHECK(text.find("phase") == std::string::npos); // Rebuild metadata columns for the selected OUT.
+    CHECK(w.render(160, 30).plain().find("Frame 7/7") != std::string::npos);
+    w.key(Escape, 30, 160);
+    keys(w, "=");
+    CHECK(row(w.render(160, 30), 5).starts_with(">2"));
     CHECK(w.view(0).frame == 7 && w.view(1).frame == 2);
+    keys(w, "b");
+    CHECK(row(w.render(160, 30), 5).starts_with(">2"));
     keys(w, "m");
     CHECK(w.render(160, 30).plain().find("Frame 2/2") != std::string::npos);
-    w.key(Escape, 30, 160);
-    keys(w, "b");
+    keys(w, "bm");
     CHECK(w.render(160, 30).plain().find("focus=A/left") != std::string::npos);
-    keys(w, "m");
-    CHECK(w.render(160, 30).plain().find("Frame 2/7") != std::string::npos);
-    w.key(Escape, 30, 160);
+    keys(w, "jjjb");
+    CHECK(row(w.render(160, 30), 8).starts_with(">5"));
     keys(w, "\n");
-    CHECK(w.view(0).frame == 2 && w.view(1).frame == 2);
-    CHECK(w.render(160, 30).plain().find("History:") == std::string::npos);
+    CHECK(w.view(0).frame == 5 && w.view(1).frame == 2);
     keys(w, "t");
     w.key(Home, 30, 160);
-    keys(w, "jb\n");
-    CHECK(w.view(0).frame == 1 && w.view(1).frame == 1);
-    CHECK(w.render(160, 30).plain().find("History:") == std::string::npos);
-    keys(w, "ct");
-    w.key(Home, 30, 40);
-    keys(w, "oo", 40);
-    keys(w, "b", 40);
-    CHECK(w.render(40, 16).plain().find("History:") != std::string::npos);
-    keys(w, "?b");
-    CHECK(w.render(160, 30).plain().find("focus=A/left") != std::string::npos);
+    keys(w, "j");
     w.key(Escape, 30, 160);
-    w.key(Escape, 30, 160);
+    CHECK(w.view(0).frame == 5 && w.view(1).frame == 2);
+    keys(w, "t=\n");
+    CHECK(w.view(0).frame == 2 && w.view(1).frame == 2);
+
+    // A single missing or different Turn on either side keeps both Turn columns.
+    for (auto *c : {&a[0], &b[0]}) {
+        auto &turn = c->frames.back().info.turn;
+        const auto old = turn;
+        for (auto v : {std::optional<std::int64_t>{}, std::optional<std::int64_t>{-7}}) {
+            turn = v;
+            keys(w, "t");
+            screen = w.render(160, 30);
+            CHECK(row(screen, 2).substr(8, 4) == "Turn" && row(screen, 2).substr(84, 4) == "Turn");
+            const auto y = 2 + static_cast<int>(c->frames.size());
+            CHECK(row(screen, y).substr(c == &a[0] ? 8 : 84).starts_with(v ? "-7" : "- "));
+            CHECK(bg(screen, 8, 3) == -1 && bg(screen, 84, 3) == -1);
+            w.key(Escape, 30, 160);
+        }
+        turn = old;
+    }
+    std::vector<CaseData> none;
+    Workbench single(cfg, a, none);
+    keys(single, "t");
+    CHECK(row(single.render(160, 30), 3).find("Turn") != std::string::npos);
+}
+static void history_layout_tests() {
+    AppConfig cfg;
+    for (int i = 0; i < 15; ++i)
+        cfg.metric("field" + std::to_string(i));
+    std::vector<CaseData> a{sample(cfg, 40)}, b{sample(cfg, 32)};
+    b[0].frames[0].action = "initial";
+    b[0].frames[0].info.turn = 0;
+    Workbench w(cfg, a, b);
+    keys(w, "t");
+    w.key(Home, 12, 41);
+    w.key(Right, 12, 41);
+    auto s = w.render(41, 12);
+    CHECK(row(s, 0).find("columns 2/18") != std::string::npos);
+    CHECK(row(s, 2).substr(8, 16) == row(s, 2).substr(25, 16));
+    CHECK(row(s, 2).find("Info") != std::string::npos);
+    CHECK(row(s, 3).substr(8, 1) == "-" && row(s, 3).substr(25, 7) == "initial");
+    w.key(PageDown, 12, 41);
+    keys(w, "bo", 41);
+    s = w.render(41, 12);
+    CHECK(row(s, 2).find("score") != std::string::npos);
+    CHECK(s.plain().find(">7 ") != std::string::npos);
+    keys(w, "m", 41);
+    CHECK(w.render(41, 12).plain().find("Frame 7/31") != std::string::npos);
+    keys(w, "?", 41);
+    CHECK(w.render(41, 12).plain().find("A/B HISTORY") != std::string::npos);
+    keys(w, "b", 41);
+    w.key(Escape, 12, 41);
+    CHECK(w.render(41, 12).plain().find("Frame 7/31") != std::string::npos);
+    w.key(Escape, 12, 41);
+    w.key(PageUp, 12, 41);
+    keys(w, "o", 41);
+    for (int width = 40; width <= 201; ++width) {
+        const auto line = row(w.render(width, 16), 2);
+        const auto pane = static_cast<std::size_t>((width - 9) / 2);
+        CHECK(line[8 + pane] == '|');
+        CHECK(line.substr(8, pane) == line.substr(9 + pane, pane));
+        CHECK(line.substr(8, pane).find("1:field0") != std::string::npos);
+    }
+    keys(w, "ooo", 160);
+    CHECK(row(w.render(160, 18), 2).find("15:field14") != std::string::npos);
+    w.key(Left, 18, 160);
+    CHECK(row(w.render(160, 18), 0).find("columns 2/3") != std::string::npos);
+    keys(w, "ub", 160);
+    CHECK(row(w.render(160, 18), 0).find("columns 1/3") != std::string::npos);
+    CHECK(w.render(160, 18).plain().find(">0 ") != std::string::npos);
+    w.key(End, 18, 160);
+    keys(w, "=\t");
+    CHECK(w.view(0).frame == 39 && w.view(1).frame == 31);
+}
+static void history_empty_tests() {
+    AppConfig cfg;
+    std::vector<CaseData> a{sample(cfg, 4)}, b{sample(cfg, 2)};
     b[0].frames.clear();
     b[0].failed = true;
+    Workbench w(cfg, a, b);
+    keys(w, "tb=");
+    auto s = w.render(160, 30);
+    CHECK(s.plain().find("No frames recorded") != std::string::npos);
+    CHECK(row(s, 6).starts_with(">3"));
+    CHECK(row(s, 2).find("Turn") == std::string::npos && row(s, 2).find("Info") == std::string::npos);
+    keys(w, "m");
+    CHECK(w.render(160, 30).plain().find("No frame 3") != std::string::npos);
+    keys(w, "b");
+    CHECK(w.render(160, 30).plain().find("Frame 3/3") != std::string::npos);
+    keys(w, "m\n");
+    CHECK(w.view(0).frame == 3 && w.view(1).frame == 0);
+    a[0].frames.clear();
+    a[0].failed = true;
     Workbench empty(cfg, a, b);
-    keys(empty, "tb");
-    CHECK(empty.render(160, 30).plain().find("No frames recorded") != std::string::npos);
-    keys(empty, "mbm");
-    CHECK(empty.render(160, 30).plain().find("Frame 0/7") != std::string::npos);
+    keys(empty, "t=bmo");
+    CHECK(empty.render(41, 12).plain().find("No frames recorded") != std::string::npos);
+    keys(empty, "\n");
+    CHECK(empty.view(0).frame == 0 && empty.view(1).frame == 0);
 }
 int main() {
     history_tests();
     grid_tests();
     unequal_grid_tests();
     scalar_page_tests();
-    switch_tests();
+    paired_history_tests();
+    history_layout_tests();
+    history_empty_tests();
     std::cout << "review_v12: " << checks << " checks passed\n";
 }

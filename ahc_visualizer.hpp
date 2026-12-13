@@ -2685,25 +2685,53 @@ class Application {
         std::string label;
         MetricFormat format;
         std::optional<MetricRef> metric;
-        Value low, high;
+        struct Range {
+            Value low, high;
+            void add(const Value &value) {
+                if (missing(value))
+                    return;
+                if (missing(low) || compare(value, low) < 0)
+                    low = value;
+                if (missing(high) || compare(value, high) > 0)
+                    high = value;
+            }
+            Style highlight(const Value &value, Style base) const {
+                if (missing(value) || missing(low) || compare(low, high) == 0)
+                    return base;
+                if (compare(value, low) == 0)
+                    return {0, 12};
+                if (compare(value, high) == 0)
+                    return {0, 11};
+                return base;
+            }
+        };
+        std::array<Range, 2> ranges{};
         bool numeric_extrema() const {
             return kind == Kind::Score || (kind == Kind::Metric && !metric->is_static);
         }
+        Value value(const CaseData &c, const Frame &f) const {
+            if (kind == Kind::Turn)
+                return f.info.turn ? value_of(*f.info.turn) : Value{};
+            return metric ? metric_value(c, &f, *metric) : f.score;
+        }
     };
-    std::vector<HistoryColumn> history_columns_;
-    std::vector<std::size_t> history_rows_;
-    std::size_t history_pos_ = 0, history_column_page_ = 0;
-    Value history_value(const Frame &f, const HistoryColumn &column) const {
-        if (column.kind == HistoryColumn::Kind::Turn)
-            return f.info.turn ? value_of(*f.info.turn) : Value{};
-        return column.metric ? metric_value(cases_[selected_], &f, *column.metric) : f.score;
+    // One row selection and one column anchor for the entire table, including both OUTs.
+    struct History {
+        std::vector<HistoryColumn> columns;
+        std::vector<std::size_t> events;
+        std::size_t count = 0, pos = 0, column = 0;
+        std::size_t frame() const { return events.empty() ? pos : events[pos]; }
+    } history_;
+    const std::vector<CaseData> *history_peer_ = nullptr;
+    std::size_t history_side_ = 0;
+    bool paired_history() const { return history_peer_ != nullptr; }
+    const CaseData &history_case(std::size_t side) const {
+        return (side == history_side_ ? cases_ : *history_peer_)[selected_];
     }
-    static bool has_history_info(const Frame &f) {
-        return !f.info.phase.empty() || !f.info.event.empty() || !f.action.empty();
+    std::size_t common_frames() const {
+        return std::min(history_case(0).frames.size(), history_case(1).frames.size());
     }
-    std::string history_text(const Frame &f, const HistoryColumn &column) const {
-        if (column.kind != HistoryColumn::Kind::Info)
-            return format(history_value(f, column), column.format, 21);
+    static std::string history_info(const Frame &f) {
         std::string text;
         for (const auto *part : {&f.info.phase, &f.info.event, &f.action})
             if (!part->empty()) {
@@ -2713,56 +2741,176 @@ class Application {
             }
         return text.empty() ? "-" : text;
     }
-    int history_columns_per_page(int width) const { return std::max(1, (width - 8) / 22); }
     void open_history(bool events) {
         pause();
         mode_ = events ? Events : History;
-        history_rows_.clear();
-        history_columns_.clear();
-        const auto &frames = cases_[selected_].frames;
-        for (std::size_t i = 0; i < frames.size(); ++i)
-            if (!events || !frames[i].info.event.empty())
-                history_rows_.push_back(i);
-        const auto it = std::lower_bound(history_rows_.begin(), history_rows_.end(), frame_index());
-        history_pos_ = history_rows_.empty() ? 0
-                                             : std::min(static_cast<std::size_t>(it - history_rows_.begin()),
-                                                        history_rows_.size() - 1);
-        if (!events) {
-            using Kind = HistoryColumn::Kind;
-            if (std::any_of(frames.begin(), frames.end(),
-                            [](const auto &f) { return f.info.turn.has_value(); }))
-                history_columns_.push_back({Kind::Turn, "Turn", {}, {}, {}, {}});
-            if (std::any_of(frames.begin(), frames.end(), has_history_info))
-                history_columns_.push_back({Kind::Info, "Info", {}, {}, {}, {}});
-            history_columns_.push_back({Kind::Score, "score", config_.score_options.format, {}, {}, {}});
-            for (bool fixed : {false, true}) {
-                const auto &refs = fixed ? static_refs_ : frame_refs_;
-                for (auto ref : refs) {
-                    const auto &def = metric_def(config_, ref);
-                    history_columns_.push_back(
-                        {Kind::Metric,
-                         (fixed ? "p" : "") + std::to_string(ref.index + 1) + ":" + def.label,
-                         def.format,
-                         ref,
-                         {},
-                         {}});
-                }
-            }
-            for (const auto &f : frames) {
+        history_ = {};
+        auto &h = history_;
+        if (events) {
+            const auto &frames = cases_[selected_].frames;
+            for (std::size_t i = 0; i < frames.size(); ++i)
+                if (!frames[i].info.event.empty())
+                    h.events.push_back(i);
+            h.count = h.events.size();
+            const auto it = std::lower_bound(h.events.begin(), h.events.end(), frame_index());
+            if (h.count)
+                h.pos = std::min(static_cast<std::size_t>(it - h.events.begin()), h.count - 1);
+            return;
+        }
+        const std::size_t sides = paired_history() ? 2 : 1;
+        bool any_turn = false, identical = paired_history(), any_info = false;
+        for (std::size_t side = 0; side < sides; ++side) {
+            const auto &frames = history_case(side).frames;
+            h.count = std::max(h.count, frames.size());
+            if (frames.empty())
+                identical = false;
+            for (std::size_t i = 0; i < frames.size(); ++i) {
+                const auto &f = frames[i];
                 if (interrupted)
                     throw Cancelled{};
-                for (auto &column : history_columns_) {
-                    if (!column.numeric_extrema())
-                        continue;
-                    const auto value = history_value(f, column);
-                    if (missing(value))
-                        continue;
-                    if (missing(column.low) || compare(value, column.low) < 0)
-                        column.low = value;
-                    if (missing(column.high) || compare(value, column.high) > 0)
-                        column.high = value;
+                any_turn |= f.info.turn.has_value();
+                if (!f.info.turn || !std::cmp_equal(*f.info.turn, i))
+                    identical = false;
+                any_info |= !f.info.phase.empty() || !f.info.event.empty() || !f.action.empty();
+            }
+        }
+        h.pos = h.count ? std::min(playback_->position(selected_), h.count - 1) : 0;
+        using Kind = HistoryColumn::Kind;
+        if (any_turn && !identical)
+            h.columns.push_back({Kind::Turn, "Turn", {}, {}});
+        if (any_info)
+            h.columns.push_back({Kind::Info, "Info", {}, {}});
+        h.columns.push_back({Kind::Score, "score", config_.score_options.format, {}});
+        for (bool fixed : {false, true})
+            for (auto ref : fixed ? static_refs_ : frame_refs_) {
+                const auto &def = metric_def(config_, ref);
+                h.columns.push_back({Kind::Metric,
+                                     (fixed ? "p" : "") + std::to_string(ref.index + 1) + ":" + def.label,
+                                     def.format, ref});
+            }
+        for (std::size_t side = 0; side < sides; ++side) {
+            const auto &c = history_case(side);
+            for (const auto &f : c.frames) {
+                if (interrupted)
+                    throw Cancelled{};
+                for (auto &column : h.columns)
+                    if (column.numeric_extrema())
+                        column.ranges[side].add(column.value(c, f));
+            }
+        }
+    }
+    struct HistoryLayout {
+        int frame_width, pane_width;
+        std::size_t per, page, pages;
+    };
+    HistoryLayout history_layout(int width) const {
+        const auto n = history_.columns.size();
+        const int frame_width = std::max(8, 2 + static_cast<int>(std::to_string(history_.count).size()));
+        const int pane = std::max(1, paired_history() ? (width - frame_width - 1) / 2 : width - frame_width);
+        const auto per = static_cast<std::size_t>(std::max(1, pane / (paired_history() ? 12 : 22)));
+        return {frame_width, pane, per, history_.column / per, (n + per - 1) / per};
+    }
+    std::size_t visible_rows(int height) const {
+        return static_cast<std::size_t>(std::max(1, height - (mode_ == History && paired_history() ? 5 : 6)));
+    }
+    void draw_history(Screen &s) const {
+        const auto &h = history_;
+        const bool paired = paired_history();
+        const auto layout = history_layout(s.width);
+        const auto visible = visible_rows(s.height);
+        const auto start = paired ? std::min(shifted(h.pos, visible / 2, h.count, false),
+                                             h.count - std::min(h.count, visible))
+                                  : h.pos / visible * visible;
+        const int header = paired ? 2 : 3, bottom = s.height - 2;
+        const auto title = "History: all scalars  columns " + std::to_string(layout.page + 1) + "/" +
+                           std::to_string(layout.pages);
+        if (paired) {
+            auto heading = "A/B " + title;
+            if (s.width >= 50)
+                heading += "  " + display_text(cases_[selected_].name);
+            s.put(0, 0, fit(heading, s.width), {0, 14});
+            const int divider = layout.frame_width + layout.pane_width;
+            for (int y = 1; y < bottom; ++y)
+                s.put(divider, y, "|", {8, -1});
+        } else
+            s.put(0, 2, title);
+        s.put(0, header, "Frame");
+        s.put(0, bottom, " min ", {0, 12});
+        s.put(5, bottom, " max ", {0, 11});
+        if (!h.count)
+            s.put(0, header + 1, "No frames recorded");
+        const auto first = layout.page * layout.per;
+        const auto last = std::min(h.columns.size(), first + layout.per);
+        for (auto i = start; i < h.count && i - start < visible; ++i) {
+            const int y = header + 1 + static_cast<int>(i - start);
+            const Style base = i == h.pos ? Style{0, 14} : Style{};
+            s.put(0, y, fit((i == h.pos ? ">" : " ") + std::to_string(i), layout.frame_width), base);
+        }
+        for (std::size_t side = 0; side < (paired ? 2U : 1U); ++side) {
+            const auto &c = history_case(side);
+            const int x = layout.frame_width + static_cast<int>(side) * (layout.pane_width + 1);
+            if (paired) {
+                const bool focus = side == history_side_;
+                std::string label =
+                    std::string(focus ? "[" : " ") + (side ? "B" : "A") + (focus ? "] " : "  ");
+                if (c.frames.empty())
+                    label += layout.pane_width >= 22 ? "No frames recorded" : "No frames";
+                else
+                    label += "0.." + std::to_string(c.frames.size() - 1);
+                const auto append = [&](const std::string &text) {
+                    if (label.size() + 2 + text.size() <= static_cast<std::size_t>(layout.pane_width))
+                        label += "  " + text;
+                };
+                append(validity(c));
+                append("Final " + format(c.evaluation.score, config_.score_options.format));
+                s.put(x, 1, fit(label, layout.pane_width), focus ? Style{0, 14} : Style{14, -1});
+            }
+            const int fields = static_cast<int>(last - first);
+            const int stride = paired ? std::min(22, layout.pane_width / fields) : 22;
+            int extra = layout.pane_width - fields * stride;
+            int next_x = x;
+            for (auto j = first; j < last; ++j) {
+                const auto &column = h.columns[j];
+                const int cx = next_x;
+                int width = stride - 1;
+                if (paired && extra > 0 &&
+                    text_columns(display_text(column.label)) > static_cast<std::size_t>(width)) {
+                    ++width;
+                    --extra;
+                }
+                next_x += width + 1;
+                s.put(cx, header, fit(column.label, width), {14, -1});
+                for (auto i = start; i < h.count && i - start < visible; ++i) {
+                    const int y = header + 1 + static_cast<int>(i - start);
+                    Style style = i == h.pos ? Style{0, 14} : Style{};
+                    std::string text = "-";
+                    if (i < c.frames.size()) {
+                        const auto &f = c.frames[i];
+                        if (column.kind == HistoryColumn::Kind::Info)
+                            text = history_info(f);
+                        else {
+                            const auto value = column.value(c, f);
+                            if (column.numeric_extrema())
+                                style = column.ranges[side].highlight(value, style);
+                            text = format(value, column.format, width);
+                        }
+                    }
+                    s.put(cx, y, fit(text, width) + " ", style);
                 }
             }
+        }
+        if (paired) {
+            std::string legend = history_side_ ? "  focus=B/right" : "  focus=A/left";
+            if (s.width >= 50)
+                legend += "  b OUT  m details";
+            if (s.width >= 70 && common_frames())
+                legend += "  = last common";
+            if (s.width >= 86)
+                legend += "  - no value or frame";
+            s.put(10, bottom, legend);
+            s.put(0, s.height - 1,
+                  s.width >= 66 ? "Left/Right columns  j/k rows  m details  Enter jump  Esc close"
+                                : "<> cols  b A/B  m row  Enter go  Esc");
         }
     }
     std::string search_, status_, prompt_, entry_, comparison_grid_;
@@ -2970,14 +3118,22 @@ class Application {
         rebuild_order();
     }
     bool detail_mode() const { return mode_ == Detail && !prompt_action_; }
-    bool history_mode() const { return mode_ == History && !prompt_action_; }
+    void set_history_peer(const std::vector<CaseData> &other, std::size_t side) {
+        history_peer_ = &other;
+        history_side_ = side;
+    }
+    bool history_focus() const { return mode_ == History || (mode_ == Metrics && return_mode_ == History); }
+    bool history_help() const {
+        return mode_ == Help &&
+               (help_return_mode_ == History || (help_return_mode_ == Metrics && return_mode_ == History));
+    }
+    bool full_history_screen() const { return paired_history() && (history_focus() || history_help()); }
     void transfer_history(Application &target) {
-        const auto frame = history_rows_.empty() ? 0 : history_rows_[history_pos_];
-        target.open_history(false);
-        target.history_pos_ =
-            target.history_rows_.empty() ? 0 : std::min(frame, target.history_rows_.size() - 1);
-        target.history_column_page_ = history_column_page_;
-        mode_ = Detail; // The inactive pane must be ready for the next split detail view.
+        target.history_ = std::move(history_);
+        target.mode_ = mode_;
+        target.return_mode_ = return_mode_;
+        target.extra_page_ = target.extra_last_ = 0;
+        mode_ = Detail;
     }
     bool summary_mode() const { return !prompt_action_ && (mode_ == Detail || mode_ == Cards); }
     bool summaries_visible() const { return show_summaries_; }
@@ -3082,40 +3238,35 @@ class Application {
             return true;
         }
         if (mode_ == History || mode_ == Events) {
+            auto &h = history_;
             if (key == Escape || key == '\t')
                 mode_ = Detail;
             else if (key == '\n') {
-                if (!history_rows_.empty())
-                    playback_->seek(selected_, history_rows_[history_pos_]);
+                if (h.count)
+                    playback_->seek(selected_, h.frame());
                 mode_ = Detail;
-            } else if (!history_rows_.empty()) {
-                const auto last = history_rows_.size() - 1;
-                if (key == Home)
-                    history_pos_ = 0;
-                else if (key == End)
-                    history_pos_ = last;
-                else if (key == Down || key == 'j' || key == PageDown)
-                    history_pos_ = shifted(
-                        history_pos_, key == PageDown ? static_cast<std::size_t>(std::max(1, height - 6)) : 1,
-                        last, true);
-                else if (key == Up || key == 'k' || key == PageUp)
-                    history_pos_ = shifted(
-                        history_pos_, key == PageUp ? static_cast<std::size_t>(std::max(1, height - 6)) : 1,
-                        last, false);
-            }
-            if (mode_ == History) {
-                const auto per = static_cast<std::size_t>(history_columns_per_page(width));
-                const auto last = history_columns_.empty() ? 0 : (history_columns_.size() - 1) / per;
-                history_column_page_ = std::min(history_column_page_, last);
-                if (key == Right || key == 'o')
-                    history_column_page_ = shifted(history_column_page_, 1, last, true);
-                else if (key == Left || key == 'u')
-                    history_column_page_ = shifted(history_column_page_, 1, last, false);
-            }
-            if (key == 'm' && !history_rows_.empty()) {
+            } else if (key == 'm' && h.count) {
                 return_mode_ = mode_;
                 mode_ = Metrics;
                 extra_page_ = 0;
+            } else if (mode_ == History && paired_history() && key == '=') {
+                const auto n = common_frames();
+                if (n)
+                    h.pos = n - 1;
+            } else if (mode_ == History && (key == Right || key == Left || key == 'o' || key == 'u')) {
+                const auto layout = history_layout(width);
+                const auto page = shifted(layout.page, 1, layout.pages - 1, key == Right || key == 'o');
+                if (page != layout.page)
+                    h.column = page * layout.per;
+            } else if (h.count) {
+                if (key == Home)
+                    h.pos = 0;
+                else if (key == End)
+                    h.pos = h.count - 1;
+                else if (key == Down || key == 'j' || key == PageDown)
+                    h.pos = shifted(h.pos, key == PageDown ? visible_rows(height) : 1, h.count - 1, true);
+                else if (key == Up || key == 'k' || key == PageUp)
+                    h.pos = shifted(h.pos, key == PageUp ? visible_rows(height) : 1, h.count - 1, false);
             }
             return true;
         }
@@ -3308,6 +3459,10 @@ class Application {
             s.put(0, 1, "q: quit");
             return s;
         }
+        if (mode_ == History && paired_history()) {
+            draw_history(s);
+            return s;
+        }
         const int bottom = height - 2;
         const auto *f = current();
         s.put(0, 0, display_text(c.name) + "  " + validity(c) + "  " + extent(c), {14, -1});
@@ -3317,7 +3472,18 @@ class Application {
                        ? "provisional=" + format(f->score, config_.score_options.format) + "  "
                        : "") +
                   display_text(c.evaluation.message.empty() ? c.diagnostic : c.evaluation.message));
-        if (mode_ == Help) {
+        if (paired_history() && history_help()) {
+            const std::vector<std::string> lines{
+                "Up/Down or j/k: select a saved Frame. PgUp/PgDn: scroll by one screen.",
+                "Home/End: first/last. =: last Frame recorded by both OUTs.",
+                "Left/Right or u/o: page the same columns in both panes.",
+                "b: select A or B for m details. In details, b switches OUT and Esc returns.",
+                "Enter in the table: jump both OUTs. Esc/Tab: close without jumping.",
+                "-: missing value or frame. Min/max colors are per OUT.",
+                "Turn is omitted when it always equals Frame on both sides."};
+            s.put(0, 2, "A/B HISTORY: all scalar history", {14, -1});
+            extra_last_ = draw_document(s, lines, extra_page_);
+        } else if (mode_ == Help) {
             std::vector<std::string> lines = {"DETAIL: Left/Right h/l: frame   PgUp/PgDn: +/-" +
                                                   std::to_string(config_.page_step),
                                               "Home/End: first/last   g: frame number",
@@ -3337,86 +3503,61 @@ class Application {
             }
             lines.push_back("t: all scalar history; Left/Right: columns; Enter: jump; m: row details");
             lines.push_back("e: event list; {/}: previous/next event; T: saved turn");
-            lines.push_back(
-                "c: split/single; b: other pane (also in A/B history); frames always synchronized");
+            if (paired_history())
+                lines.push_back(
+                    "A/B HISTORY: shared Frame and columns; b: focus for m; =: last common Frame");
+            lines.push_back("c: split/single; b: other pane; frames always synchronized");
             lines.push_back("A/B: grid, pan, changed cells and scalar pages always linked");
             lines.push_back("One OUT: Y toggles grid + pan linking");
             lines.push_back("r: reload current case; R: reload all; A/B list: s sort, f filter");
             lines.push_back("q: quit   ?: help   Esc: close dialog");
             extra_last_ = draw_document(s, lines, extra_page_);
-        } else if (mode_ == History || mode_ == Events) {
-            const auto count = static_cast<std::size_t>(std::max(1, height - 6));
-            const auto start = history_pos_ / count * count;
-            if (mode_ == History) {
-                const auto per = static_cast<std::size_t>(history_columns_per_page(width));
-                const auto pages = (history_columns_.size() + per - 1) / per;
-                history_column_page_ = std::min(history_column_page_, pages ? pages - 1 : 0);
-                s.put(0, 2,
-                      "History: all scalars  columns " + std::to_string(history_column_page_ + 1) + "/" +
-                          std::to_string(pages));
-                s.put(0, 3, "Frame");
-                for (std::size_t k = 0; k < per && history_column_page_ * per + k < history_columns_.size();
-                     ++k)
-                    s.put(8 + static_cast<int>(k) * 22, 3,
-                          fit(history_columns_[history_column_page_ * per + k].label, 22), {14, -1});
-                s.put(0, bottom, " min ", {0, 12});
-                s.put(5, bottom, " max ", {0, 11});
-                if (history_rows_.empty())
-                    s.put(0, 4, "No frames recorded");
-                for (auto i = start; i < history_rows_.size() && i - start < count; ++i) {
-                    const auto index = history_rows_[i];
-                    const auto &entry = c.frames[index];
-                    const auto row = 4 + static_cast<int>(i - start);
-                    const Style base = i == history_pos_ ? Style{0, 14} : Style{};
-                    s.put(0, row, fit((i == history_pos_ ? ">" : " ") + std::to_string(index), 8), base);
-                    for (std::size_t k = 0;
-                         k < per && history_column_page_ * per + k < history_columns_.size(); ++k) {
-                        const auto &column = history_columns_[history_column_page_ * per + k];
-                        Style style = base;
-                        if (column.numeric_extrema() && !missing(column.low) &&
-                            compare(column.low, column.high) != 0) {
-                            const auto value = history_value(entry, column);
-                            const bool low = compare(value, column.low) == 0,
-                                       high = compare(value, column.high) == 0;
-                            if (low || high)
-                                style = {0, low ? 12 : 11};
-                        }
-                        s.put(8 + static_cast<int>(k) * 22, row, fit(history_text(entry, column), 22), style);
-                    }
-                }
-            } else {
-                s.put(0, 2, "Events: Enter jump, m details, Esc close");
-                s.put(0, 3, "Frame   Raw     Turn       Phase / Event");
-                if (history_rows_.empty())
-                    s.put(0, 4, "No events recorded");
-                for (auto i = start; i < history_rows_.size() && i - start < count; ++i) {
-                    const auto index = history_rows_[i];
-                    const auto &entry = c.frames[index];
-                    s.put(0, 4 + static_cast<int>(i - start),
-                          fit(std::to_string(index), 8) + fit(std::to_string(entry.source_index), 8) +
-                              fit(entry.info.turn ? std::to_string(*entry.info.turn) : "-", 11) +
-                              entry.info.phase + " / " + entry.info.event,
-                          i == history_pos_ ? Style{0, 14} : Style{});
-                }
+        } else if (mode_ == History)
+            draw_history(s);
+        else if (mode_ == Events) {
+            const auto count = visible_rows(height);
+            const auto start = history_.pos / count * count;
+            s.put(0, 2, "Events: Enter jump, m details, Esc close");
+            s.put(0, 3, "Frame   Raw     Turn       Phase / Event");
+            if (!history_.count)
+                s.put(0, 4, "No events recorded");
+            for (auto i = start; i < history_.count && i - start < count; ++i) {
+                const auto index = history_.events[i];
+                const auto &entry = c.frames[index];
+                s.put(0, 4 + static_cast<int>(i - start),
+                      fit(std::to_string(index), 8) + fit(std::to_string(entry.source_index), 8) +
+                          fit(entry.info.turn ? std::to_string(*entry.info.turn) : "-", 11) +
+                          entry.info.phase + " / " + entry.info.event,
+                      i == history_.pos ? Style{0, 14} : Style{});
             }
         } else if (mode_ == Metrics) {
-            const auto *values =
-                (return_mode_ == List || return_mode_ == Cards)
-                    ? (c.frames.empty() ? nullptr : &c.frames.back())
-                : ((return_mode_ == History || return_mode_ == Events) && !history_rows_.empty())
-                    ? &c.frames[history_rows_[history_pos_]]
-                    : f;
+            if (paired_history() && return_mode_ == History)
+                s.put(0, 2,
+                      fit(std::string(history_side_ ? "[B]" : "[A]") + "  b other OUT  Esc history", width),
+                      {0, 14});
+            const bool from_history = return_mode_ == History || return_mode_ == Events;
+            const auto index = (return_mode_ == List || return_mode_ == Cards)
+                                   ? (c.frames.empty() ? 0 : c.frames.size() - 1)
+                               : from_history ? history_.frame()
+                                              : frame_index();
+            const auto *values = index < c.frames.size() ? &c.frames[index] : nullptr;
             std::vector<std::string> lines;
             if (values) {
-                const auto index = static_cast<std::size_t>(values - c.frames.data());
                 lines.push_back(frame_caption(c, index));
                 lines.push_back("Provisional score = " + format(values->score, config_.score_options.format));
                 if (!values->info.event.empty())
                     lines.push_back("Event: " + display_text(values->info.event));
                 if (!values->action.empty())
                     lines.push_back(display_text(values->action));
+            } else if (from_history) {
+                lines.push_back("No frame " + std::to_string(index) +
+                                " in this OUT. Press b for the other OUT.");
+                if (!c.diagnostic.empty())
+                    lines.push_back(display_text(c.diagnostic));
             }
             for (bool fixed : {true, false}) {
+                if (from_history && !values && !fixed)
+                    continue;
                 const auto &refs = fixed ? static_refs_ : frame_refs_;
                 if (!refs.empty())
                     lines.push_back(fixed ? "Case parameters (static)" : "Frame scalars");
@@ -3877,8 +4018,11 @@ class Workbench {
     Workbench(const AppConfig &config, std::vector<CaseData> &a, std::vector<CaseData> &b)
         : config_(config), a_(a), b_(b), playback_(std::make_shared<Playback>(config.fps, a, b)),
           ab_(!b.empty()), split_(ab_), link_views_(ab_) {
-        for (std::size_t i = 0; i < 2; ++i)
+        for (std::size_t i = 0; i < 2; ++i) {
             panes_[i] = std::make_unique<Application>(config_, data(i), playback_);
+            if (ab_)
+                panes_[i]->set_history_peer(data(1 - i), i);
+        }
         refresh_list_columns();
         if (ab_)
             rebuild();
@@ -4016,7 +4160,7 @@ class Workbench {
                 pane->show_summaries(visible);
             return true;
         }
-        if (ab_ && key == 'b' && panes_[active_]->history_mode()) {
+        if (ab_ && key == 'b' && panes_[active_]->history_focus()) {
             panes_[active_]->transfer_history(*panes_[1 - active_]);
             active_ = 1 - active_;
             return true;
@@ -4064,7 +4208,8 @@ class Workbench {
         auto &active = *panes_[active_];
         auto &other = *panes_[1 - active_];
         const auto old_grid = active.view().grid;
-        const bool result = active.key(key, std::max(1, height - (split_ || ab_ ? 1 : 0)), pane_width,
+        const bool header = (split_ || ab_) && !active.full_history_screen();
+        const bool result = active.key(key, std::max(1, height - (header ? 1 : 0)), pane_width,
                                        link_views_ ? &other : nullptr);
         if (selected() != old_case)
             select(selected());
@@ -4096,7 +4241,7 @@ class Workbench {
                         "m: full final scores, difference and all scalar values",
                         "u/o: scalar columns; r: reload this case; R: reload all",
                         "DETAIL: b: focus; c: split/single; [/] and wasd: both grids",
-                        "HISTORY: b: other OUT, keep selected row; Enter: jump both panes",
+                        "HISTORY: shared Frame; Left/Right: both sets of columns; b: focus for m details",
                         "All frame moves and jumps are synchronized; shorter histories hold their last frame",
                         "q: quit; Esc: close"};
                 } else {
@@ -4150,7 +4295,7 @@ class Workbench {
                 const auto &column = list_columns_[j];
                 const auto prefix = column.source == ColumnSource::Shared ? ""
                                     : column.source == ColumnSource::B    ? "B:"
-                                                                         : "A:";
+                                                                          : "A:";
                 header += fit(prefix + metric_def(config_, column.metric).label, 22);
             }
             out.put(0, 2, header);
@@ -4193,7 +4338,7 @@ class Workbench {
                             : "q quit; scores/differences are formal results; - excludes invalid results");
             return out;
         }
-        if (!split_ && !ab_) {
+        if ((!split_ && !ab_) || panes_[active_]->full_history_screen()) {
             auto out = panes_[active_]->render(width, height);
             if (!status_.empty())
                 out.put(0, height - 2, status_, {9, -1});
@@ -4222,13 +4367,9 @@ class Workbench {
                     std::to_string(playback_->last(selected())) + "  focus=" +
                     (active_ ? "B/right" : "A/left") + "  grid=" + (link_views_ ? "linked" : "independent") +
                     "  pan=" + (link_views_ ? "linked" : "independent") +
-                    (panes_[active_]->history_mode() && ab_ ? "  b other OUT"
-                     : panes_[active_]->detail_mode() ? (dual ? "  b focus  c single" : "  b switch  c split")
-                                                      : ""),
+                    (panes_[active_]->detail_mode() ? (dual ? "  b focus  c single" : "  b switch  c split")
+                                                    : ""),
                 {0, 14});
-        if (ab_ && panes_[active_]->history_mode())
-            out.put(0, height - 1,
-                    fit("Enter jump  b OUT  m values  Left/Right columns  j/k rows  Esc close", width));
         if (!status_.empty())
             out.put(0, height - 2, status_, {9, -1});
         return out;

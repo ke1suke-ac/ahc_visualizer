@@ -118,10 +118,31 @@ try:
     t.send(b'{'); expect(t, 'Frame 0/1367')
     t.send(b'e'); expect(t, 'Events'); t.send(END + HOME + DOWN + b'm'); expect(t, '鉱石回収')
     t.send(ESC + PGDN + PGUP + b'\r'); expect(t, 'Grid 洞窟')
-    t.send(b't'); expect(t, 'History: all scalars', 'Turn', 'Info')
-    t.send(HOME + DOWN + b'o'); expect(t, 'columns 2/'); t.send(b'u')
-    t.send(RIGHT + LEFT + PGDN + PGUP + END + HOME + b'b'); expect(t, 'History: all scalars', 'focus=A/left')
-    t.send(b'm'); expect(t, 'Frame 0/1367'); t.send(ESC + b'\r'); expect(t, 'Grid 洞窟', 'Frame 0/1367')
+    t.send(b't'); text = expect(t, 'History: all scalars', 'Info', '0..1367', '0..1309')
+    header = text.splitlines()[2]
+    assert header.count('Frame') == 1 and 'Turn' not in header
+    assert header.count('1:回収済') == header.count('Info') == 2
+    t.send(HOME + DOWN + RIGHT); text = expect(t, 'columns 2/2', '>1 ', '初期鉱石')
+    assert text.splitlines()[2].count('p2:初期鉱石') == 2
+    t.send(LEFT + PGDN + PGUP + END); text = expect(t, 'columns 1/2', '>1367 ')
+    end = next(line for line in text.splitlines() if line.startswith('>1367 '))
+    assert '3870915' in end and set(end.split('|')[1]) <= set(' -') and '-' in end.split('|')[1]
+    t.send(b'm'); expect(t, '[B]', 'No frame 1367')
+    t.send(b'b'); expect(t, '[A]', 'Frame 1367/1367')
+    t.send(ESC + b'='); text = expect(t, '>1309 ', 'focus=A/left')
+    common = next(line for line in text.splitlines() if line.startswith('>1309 '))
+    assert '3933463' in common.split('|')[1]
+    t.send(b'o?'); expect(t, 'A/B HISTORY', 'last Frame recorded by both')
+    t.send(ESC); expect(t, 'columns 2/2', '>1309 ')
+    t.resize(41, 12); text = expect(t, 'columns 7/12', '>1309 ')
+    assert text.splitlines()[2].count('5:移動操作') == 2
+    t.send(b'b'); text = expect(t, 'focus=B/right', '>1309 ')
+    assert text.splitlines()[2].count('5:移動操作') == 2
+    t.send(b'm'); expect(t, 'Frame 1309/1309')
+    t.send(b'b'); expect(t, 'Frame 1309/1367')
+    t.send(ESC); t.resize(160, 48); expect(t, 'columns 2/2', 'focus=A/left')
+    t.send(b'u' + HOME + b'\r'); expect(t, 'Grid 洞窟', 'Frame 0/1367', 'Frame 0/1309')
+    observed.append('shared history, paired columns and row details, redundant Turn, last common Frame, missing frames')
     observed.append('paired frames/playback, focus/split, grid coordinates, change highlighting and scalar pages, summaries, inspection, events/history')
     t.send(b'\t'); text = expect(t, 'A/B cases', '種類数', '初期鉱石', '初期岩')
     for label in ('種類数', '初期鉱石', '初期岩'):
