@@ -53,7 +53,7 @@ LinuxのPTYに実際のキー列を送り、端末エミュレータで画面を
 | `tests/japanese_pty.py` | UTF-8パス、全角・半角の描き替え、幅・折り返し |
 | `tests/workbench_pty.py` | A/B、履歴、再読み込み成功・失敗、ファイル増減 |
 | `tests/summary_pty.py` | 行列サマリー、セル詳細、表示切替、カード、A/B |
-| `tests/tour_pty.py` | 操作体験サンプルの全画面と操作の組み合わせ |
+| `tests/tour_pty.py` | 操作体験サンプルの全画面。スクロール後の両側の行・列番号、表示切替、scalar欄のページ番号も確認 |
 
 ## 採点・データと記録の確認
 
@@ -81,9 +81,11 @@ AHC034/050の同梱入力・解答には公式Rust採点器との照合結果を
 | 環境 | 確認対象 | 確認内容 |
 | --- | --- | --- |
 | Debian 13 / GCC 14.2 | サンプル16個、テンプレート2個、単体テスト11個 | 警告なしでコンパイル・リンク・実行。採点・状態・間引き・端末操作の回帰テスト |
-| Debian 13 / Clang 19.1.7 | AHC026・Masters2026予選・tourサンプル、`tour_test`、`workbench_test` | 警告なしでコンパイル・リンク・実行。tourの24解答とA/B・tourの端末操作テスト |
-| Windows向けMinGW-w64 GCC 14 | tourサンプル、`workbench_test` | 警告なしでクロスコンパイル・リンク |
-| Windows向けClang 19.1.7 | tourサンプル、`workbench_test` | 警告なしでクロスコンパイル・リンク |
+| Debian 13 / Clang 19.1.7 | AHC026・Masters2026予選・tourサンプル、`tour_test`、`workbench_test`、`review_v12` | 警告なしでコンパイル・リンク・実行。tourの24解答とA/B・tourの端末操作テスト |
+| Windows向けMinGW-w64 GCC 14 | tourサンプル、`workbench_test`、`review_v12` | 警告なしでクロスコンパイル・リンク |
+| Windows向けClang 19.1.7 | tourサンプル、`workbench_test`、`review_v12` | 警告なしでクロスコンパイル・リンク |
+
+A/B詳細は、グリッドの登録順・大きさが違う場合や同名の盤面がない場合の移動、操作対象の切り替え、差分強調、scalar欄のページ送り、1面表示や再読み込み後の位置を検査します。
 
 A/B一覧は、静的scalarの共通列・A/B別列の判定、全ケースの比較、片側未設定、数値精度、非表示項目、列送り、リサイズ、再読み込み、詳細表示を検査します。tourは盤面・scalar・採点・操作内訳・サマリーと、全操作の組み合わせを検査します。
 

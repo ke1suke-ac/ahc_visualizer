@@ -121,9 +121,9 @@ struct Problem {
                 f.grid(cave, cells);
                 f.grid(heatmap, visits);
                 f.marker(cave, position.first, position.second, "人", {15, 4});
-                // The numeric heatmap remains visible at the current position; i reveals its marker.
+                // Keep the visit count and let x highlight its change in the foreground.
                 f.marker(heatmap, position.first, position.second,
-                         std::to_string(visits[position.first][position.second]), {15, 4});
+                         std::to_string(visits[position.first][position.second]), {-1, 4});
                 rec.push(std::move(f));
                 previous_count = count;
                 previous_rocks = rocks;

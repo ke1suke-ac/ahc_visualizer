@@ -30,21 +30,24 @@
         "masters2026_qual",
         "masters2025_qual_tour",
         "tour_test",
-        "workbench_test"
+        "workbench_test",
+        "review_v12"
       ],
       "compiled_and_linked": true,
       "executed": true,
       "tour_solutions": 24,
       "tour_pty": "passed",
       "workbench_pty": "passed",
-      "workbench_checks": 201
+      "workbench_checks": 201,
+      "review_v12_checks": 209
     },
     {
       "platform": "Windows GCC",
       "compiler": "MinGW-w64 GCC 14-posix",
       "targets": [
         "masters2025_qual_tour",
-        "workbench_test"
+        "workbench_test",
+        "review_v12"
       ],
       "compiled_and_linked": true,
       "executed": false
@@ -54,7 +57,8 @@
       "compiler": "Clang 19.1.7 / MinGW-w64",
       "targets": [
         "masters2025_qual_tour",
-        "workbench_test"
+        "workbench_test",
+        "review_v12"
       ],
       "compiled_and_linked": true,
       "executed": false
@@ -66,7 +70,9 @@
     "cpp_blocks": 70,
     "cli_options": 15,
     "grid_fields": 15,
-    "samples": 16
+    "samples": 16,
+    "customize_examples": 46,
+    "standalone_examples": 8
   },
   "native_regression": {
     "compiler": "GCC 14.2",
@@ -90,7 +96,8 @@
       "summary_pty.py",
       "tour_pty.py"
     ],
-    "workbench_checks": 201
+    "workbench_checks": 201,
+    "review_v12_checks": 209
   },
   "not_executed": [
     "Windows binaries",
@@ -99,16 +106,16 @@
     "non-Japanese terminal environments"
   ],
   "source_sha256": {
-    "README.md": "be6bf94833a47a362f222fc95913ccc027de6523f517774362cb254c4a1f1bd9",
-    "ahc_visualizer.hpp": "f75c22b5c2eb0aa4f3eb5adaff7f883c45c943757a6331f74cf4e49c73db9fa2",
+    "README.md": "5cd006a873a656a5334fdebe22e803530c5c41438542b6326d9094e303f71b2a",
+    "ahc_visualizer.hpp": "b07112c8d64843762006a2dd7d434d149302f69bbc06dfc0634a201fa1142f37",
     "build.py": "c166177e54ab32891edb391cd614a6c5a32ac98a604594bb8a590000e6568bf7",
-    "docs/CUSTOMIZE.md": "c49ab65b5850e80c1286f01aa67b0eefdfcb54a6b5a8cec2dd0ace561dea8548",
+    "docs/CUSTOMIZE.md": "0fa6154ac5eee9e2aeda4e26db64f8a98586086a6aa299e84d8482019ffb0bd3",
     "docs/EXAMPLES.md": "84650ad1eb5d460813c6fe31d1a4517f683d5bfc595f7387ba5508aa39a30fa1",
-    "docs/FEATURES.md": "1aad5ce4aa145edd388530650fdb7da9f305bf9772b2070c81af76ceb5be47a1",
+    "docs/FEATURES.md": "23d375d9e2632ac3c0b992f18e3dec74d522121e4af6e48495cc53b0ce988341",
     "docs/JAPANESE.md": "af6b6285564966108e43000abdcd98faf266874cfc12380a6dc1ce398b3d5760",
-    "docs/OPERATIONS.md": "cfc25663bcf19f722a9cccbafdfe3076eda3050664fb77d5692c10023d7fd9f8",
+    "docs/OPERATIONS.md": "e354d70bad1b61a53e5013aaf6ed272217f676329136ef20851cbfa026200fa4",
     "docs/SAMPLE_DATA.md": "73f5a62a4f16756b4fd4e6c01b12d35fc60a231d20f59bb3ea93e0d999324970",
-    "docs/TESTING.md": "e1dac3d4f4df288fe5f013afa6e1640c296177cda3e8ca28bb7a5160e0a52e1d",
+    "docs/TESTING.md": "29e7924c202d79a61249ed2934b408cf97c4c06ce5c0ae474066cecbe440c1e3",
     "examples/ahc026/problem.cpp": "1e6abc1bdb691e253ccafad42e739e1279a663b519ff3e4bb6d8390bb12a0bba",
     "examples/ahc034/problem.cpp": "b12ed0390ffc63b02302e8f6bf256d95eca262ddad5b1f592d804dd5c5d9508a",
     "examples/ahc050/problem.cpp": "a8ba0f7bc6aa4e92c0ee6aff5c86a4b584918fb28c8620848dff1c94da22733b",
@@ -121,9 +128,9 @@
     "examples/masters2024_qual/problem.cpp": "fa1ea2e439660a92b4af1c1df82e303c3e92c828fb01550fd3d5a6519a153bbe",
     "examples/masters2025_final/problem.cpp": "63ecd944cf9b69cc3fd89f9d791c968de37d4e450472b561dd741470751aae6d",
     "examples/masters2025_qual/problem.cpp": "04ae8cb34fd76d7deca566faeffe199917c418969de7d18a57f1b8f9c499907b",
-    "examples/masters2025_qual_tour/README.md": "5c472d738a81aa9a188c593d22adb0d53455ddbd10d3d94596b8f5f99ae4e561",
+    "examples/masters2025_qual_tour/README.md": "c0bc954cd4e55adfd4b18dd942b0ab947b1b440b597d5d369fddbafd606c4c0b",
     "examples/masters2025_qual_tour/generate.py": "0cee33da774f88a53783b05f50cada8f55c0d7da61a57cd53a69c807f987034b",
-    "examples/masters2025_qual_tour/problem.cpp": "2a4a837b81b3c3bd7f3419eeed92a74f0e1580796f895fd85f4046af4dcd12b8",
+    "examples/masters2025_qual_tour/problem.cpp": "8101af234459e3192d26f6a19c4cf8e5ea8b51f6c7a05b8aef41b05a1e1c8876",
     "examples/masters2025_qual_tour/session.py": "5a9a4c4ba96a8614bf7a5c8e72cbc6f4c19dd29634b6cd1f2846336a9bc3de2d",
     "examples/masters2026_final/problem.cpp": "b4eb0cc7a2af1391d33cb6074ce7a2f767de2cc7cf0831307b845f0b96b2665c",
     "examples/masters2026_qual/problem.cpp": "70b5084d40e1db4d6b7439d0f6bb84080a72f8f212dbd749943ba53340d0d4b8",
@@ -132,9 +139,10 @@
     "templates/scalars.cpp": "a9aa8679f74d66838ab776ddb0d3529f4922c188dae38b7dcfb62f2b680fc648",
     "tests/check_docs.py": "475a5b5e3ca54c5a3aced5142a9ba5fc5424f3fe05d8e7be9a08062d6a16d64e",
     "tests/check_tour.py": "f59649c2e92808e1c5f4e093762df3107d2c35b6878611c6b106630b743b5d59",
+    "tests/review_v12.cpp": "ea144faf4042fdb391c0028f9d2ec6ed9820d7e0ef5a246abc5456437bc302ae",
     "tests/run_tests.py": "13f12aeaab462694b55eb065b7388661235b467f91ca20e3ad3da45a8cf4d7d6",
     "tests/tour.cpp": "80fcae8a0e5bcab8f237a8f68596c68da1c9b71a8cb10415a30575b07cb2bb3a",
-    "tests/tour_pty.py": "2bf7bdf9bb40de05078fcdec541188c4586acff5c5e087d0d54838c2aecf0175",
+    "tests/tour_pty.py": "a360ae6b1841236a02da2699b8eb9ba76c743efc755970703abbea102617087b",
     "tests/workbench.cpp": "cee17304af2f3b95318e2a2c48d3643079da1f41e52ce0732aac0179fd9a1521",
     "tests/workbench_pty.py": "7a926fb336674d0dd371e32b98f7eb5e0d8f9d74ecb8271d5f7d2acf3a21e286"
   },
@@ -156,7 +164,7 @@
     "pty": {
       "status": "passed",
       "observed": [
-        "paired frames/playback, focus/split, grids/pan, summaries, inspection, events/history",
+        "paired frames/playback, focus/split, grid coordinates, change highlighting and scalar pages, summaries, inspection, events/history",
         "A/B table, filters, sorting, search, resize",
         "single-OUT table/cards, sorting, two views, scalar pages, minimum size",
         "cave glyphs in both width modes, terrain visibility, three-grid navigation",
@@ -182,5 +190,15 @@
     "pagination_and_resize": "passed",
     "detail_values": "passed",
     "native_pty": "passed"
+  },
+  "ab_detail_checks": {
+    "linked_pan": "passed",
+    "pan_from_either_pane": "passed",
+    "split_and_single_view": "passed",
+    "resize_and_restore": "passed",
+    "changed_cell_foreground": "passed",
+    "grid_names_dimensions_and_edges": "passed",
+    "scalar_pages_with_and_without_grids": "passed",
+    "single_output_independent_and_linked_views": "passed"
   }
 }

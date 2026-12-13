@@ -32,6 +32,43 @@ def expect(t, *words):
     raise AssertionError(f'missing {words}:\n{text}')
 
 
+def expect_origin(t, row, col):
+    """Read both row/column headings from the terminal, independent of the link indicator."""
+    until = time.monotonic() + 8
+    while time.monotonic() < until:
+        text = t.read(.1)
+        headings = [y for y, line in enumerate(text.splitlines()) if line.count('Grid 滞在回数') == 2]
+        if not headings:
+            continue
+        y = headings[0]
+        def first_number(x, offset):
+            line = t.screen.buffer[y + offset]
+            return ''.join(line[i].data for i in range(x, x + 12)).split()[:1]
+        starts = (0, (t.screen.columns - 1) // 2 + 1)
+        if all(first_number(x, 1) == [str(col)] and first_number(x, 2) == [str(row)] for x in starts):
+            return
+    raise AssertionError(f'expected both grid origins at ({row}, {col}):\n{text}')
+
+
+def expect_visit_highlights(t, enabled):
+    until = time.monotonic() + 8
+    while time.monotonic() < until:
+        text = t.read(.1)
+        headers = [y for y, line in enumerate(text.splitlines()) if line.count('Grid 滞在回数') == 2]
+        if not headers:
+            continue
+        first = headers[0] + 2
+        width = (t.screen.columns - 1) // 2
+        counts = []
+        for start in (0, width + 1):
+            cells = (t.screen.buffer[y][x] for y in range(first, first + 20)
+                     for x in range(start, start + width))
+            counts.append(sum(cell.data.isdigit() and cell.fg == 'brightmagenta' for cell in cells))
+        if counts == ([1, 1] if enabled else [0, 0]):
+            return
+    raise AssertionError(f'expected visit highlights enabled={enabled}:\n{text}')
+
+
 def command(data=DATA, ab=True, extra=()):
     return [str(BIN), str(data / 'in'), str(data / 'out'),
             *([str(data / 'out_b')] if ab else []), *extra]
@@ -56,7 +93,22 @@ try:
     t.send(b' '); expect(t, 'PLAY'); t.send(b' '); expect(t, 'PAUSE')
     t.send(b'bc'); expect(t, 'focus=B/right'); t.send(b'c')
     t.send(b']'); text = expect(t, 'Grid 滞在回数'); assert text.count('Grid 滞在回数') == 2
-    t.send(b'Ysd'); expect(t, 'pan=linked'); t.send(b'waYx')
+    t.send(b'sd'); expect_origin(t, 1, 1)
+    t.send(b'bYd'); expect_origin(t, 1, 2)
+    t.send(b'cwa'); expect(t, 'c split'); t.send(b'c'); expect_origin(t, 0, 1)
+    t.resize(60, 24); expect(t, 'focus=A/left', 'Grid 滞在回数')
+    t.send(b'bs'); expect(t, 'focus=B/right')
+    t.resize(160, 48); expect_origin(t, 1, 1)
+    t.send(b'wa'); expect_origin(t, 0, 0)
+    t.resize(88, 15); expect(t, 'Case parameters 1/3', 'Frame scalars 1/7')
+    t.send(b'Jj'); text = expect(t, 'Case parameters 2/3', 'Frame scalars 2/7')
+    assert text.count('Case parameters 2/3') == text.count('Frame scalars 2/7') == 2
+    t.send(b'Kk'); t.resize(160, 48); expect_origin(t, 0, 0)
+    # The first move visits column 19, just beyond the initial 19 visible columns.
+    t.send(HOME + RIGHT + b'd'); expect_origin(t, 0, 1)
+    t.send(b'x'); expect_visit_highlights(t, True)
+    t.send(b'bx'); expect_visit_highlights(t, False)
+    t.send(b'ba'); expect_origin(t, 0, 0)
     t.send(b'z'); text = expect(t, 'summaries:off'); assert text.count('summaries:off') == 2
     t.send(b'zi0 0\r'); expect(t, 'Row 0 summaries', '滞在計', 'Column 0 summaries')
     t.send(ESC); t.send(b'['); text = expect(t, 'Grid 洞窟'); assert text.count('Grid 洞窟') == 2
@@ -70,7 +122,7 @@ try:
     t.send(HOME + DOWN + b'o'); expect(t, 'columns 2/'); t.send(b'u')
     t.send(RIGHT + LEFT + PGDN + PGUP + END + HOME + b'b'); expect(t, 'History: all scalars', 'focus=A/left')
     t.send(b'm'); expect(t, 'Frame 0/1367'); t.send(ESC + b'\r'); expect(t, 'Grid 洞窟', 'Frame 0/1367')
-    observed.append('paired frames/playback, focus/split, grids/pan, summaries, inspection, events/history')
+    observed.append('paired frames/playback, focus/split, grid coordinates, change highlighting and scalar pages, summaries, inspection, events/history')
     t.send(b'\t'); text = expect(t, 'A/B cases', '種類数', '初期鉱石', '初期岩')
     for label in ('種類数', '初期鉱石', '初期岩'):
         assert text.count(label) == 1 and 'A:' + label not in text and 'B:' + label not in text

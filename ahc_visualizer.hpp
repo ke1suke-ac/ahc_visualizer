@@ -2539,6 +2539,12 @@ inline void clamp_pan(PaneState &view, const GridDef &grid) {
     view.row = std::min(view.row, grid.height ? grid.height - 1 : 0);
     view.col = std::min(view.col, grid.width ? grid.width - 1 : 0);
 }
+inline void move_pan(PaneState &view, int key, std::size_t height, std::size_t width) {
+    if (key == 'w' || key == 's')
+        view.row = shifted(view.row, 1, height ? height - 1 : 0, key == 's');
+    if (key == 'a' || key == 'd')
+        view.col = shifted(view.col, 1, width ? width - 1 : 0, key == 'd');
+}
 // One cursor and playback clock shared by all panes. Each pane clamps only its displayed frame.
 class Playback {
     struct Cursor {
@@ -2769,6 +2775,23 @@ class Application {
     const Frame *current() const {
         const auto &c = cases_[selected_];
         return c.frames.empty() ? nullptr : &c.frames[frame_index()];
+    }
+    const GridDef *selected_grid() const {
+        const auto &grids = cases_[selected_].grids;
+        return grids.empty() ? nullptr : &grids[views_[selected_].grid];
+    }
+    bool has_annotation() const {
+        const auto *f = current();
+        return f && (!f->info.event.empty() || !f->action.empty());
+    }
+    int grid_reserve() const {
+        const auto *grid = selected_grid();
+        if (!grid || !current())
+            return 0;
+        const auto &options = grid->options;
+        const auto summaries = show_summaries_ ? options.col_summaries.size() : 0;
+        return options.cell_height + 3 +
+               (summaries ? static_cast<int>(std::min<std::size_t>(10000, summaries)) + 1 : 0);
     }
     std::optional<std::size_t> comparison_grid(const CaseData &c) const {
         for (std::size_t i = 0; i < c.grids.size(); ++i)
@@ -3002,7 +3025,28 @@ class Application {
     ViewState view() const { return {views_[selected_], frame_index()}; }
     bool playing() const { return playback_->playing; }
     void tick() { playback_->tick(selected_); }
-    bool key(int key, int height = 30, int width = 100) {
+    void sync_pan(Application &other, int key = 0) {
+        auto &a = views_[selected_];
+        auto &b = other.views_[other.selected_];
+        const auto &left = *selected_grid();
+        const auto &right = *other.selected_grid();
+        // At an edge only the smaller grid is clamped. Recover the shared cursor before moving.
+        a.row = std::max(a.row, b.row);
+        a.col = std::max(a.col, b.col);
+        move_pan(a, key, std::max(left.height, right.height), std::max(left.width, right.width));
+        b.row = a.row;
+        b.col = a.col;
+        clamp_pan(a, left);
+        clamp_pan(b, right);
+    }
+    void sync_controls_from(const Application &source) {
+        const auto &other = source.views_[source.selected_];
+        auto &v = views_[selected_];
+        v.scalar_page = other.scalar_page;
+        v.static_page = other.static_page;
+        v.changed = other.changed;
+    }
+    bool key(int key, int height = 30, int width = 100, Application *linked = nullptr) {
         if (!key || key == Resize)
             return true;
         status_.clear();
@@ -3140,10 +3184,8 @@ class Application {
                 if (const auto grid = comparison_grid(c)) {
                     const auto &d = c.grids[*grid];
                     clamp_pan(v, d);
-                    if (key == 'W' || key == 'S')
-                        v.row = shifted(v.row, 1, d.height ? d.height - 1 : 0, key == 'S');
-                    if (key == 'A' || key == 'D')
-                        v.col = shifted(v.col, 1, d.width ? d.width - 1 : 0, key == 'D');
+                    if (key == 'W' || key == 'S' || key == 'A' || key == 'D')
+                        move_pan(v, key - 'A' + 'a', d.height, d.width);
                 }
             }
             return true;
@@ -3238,23 +3280,24 @@ class Application {
             --v.static_page;
         if (!c.grids.empty()) {
             if (key == '[' || key == ']') {
-                v.grid = shifted(v.grid, 1, c.grids.size() - 1, key == ']');
-                v.row = 0;
-                v.col = 0;
-            } else if (key == 'w' && v.row)
-                --v.row;
-            else if (key == 's' && c.grids[v.grid].height)
-                v.row = std::min(v.row + 1, c.grids[v.grid].height - 1);
-            else if (key == 'a' && v.col)
-                --v.col;
-            else if (key == 'd' && c.grids[v.grid].width)
-                v.col = std::min(v.col + 1, c.grids[v.grid].width - 1);
-            else if (key == 'x')
+                const auto grid = shifted(v.grid, 1, c.grids.size() - 1, key == ']');
+                if (v.grid != grid) {
+                    v.grid = grid;
+                    v.row = v.col = 0;
+                }
+            } else if (key == 'w' || key == 's' || key == 'a' || key == 'd') {
+                const auto &grid = c.grids[v.grid];
+                const auto *peer = linked ? linked->selected_grid() : nullptr;
+                if (peer && peer->name == grid.name)
+                    sync_pan(*linked, key);
+                else
+                    move_pan(v, key, grid.height, grid.width);
+            } else if (key == 'x')
                 v.changed = !v.changed;
         }
         return true;
     }
-    Screen render(int width, int height) {
+    Screen render(int width, int height, const Application *peer = nullptr) {
         Screen s(width, height);
         const auto &c = cases_[selected_];
         auto &v = views_[selected_];
@@ -3296,7 +3339,8 @@ class Application {
             lines.push_back("e: event list; {/}: previous/next event; T: saved turn");
             lines.push_back(
                 "c: split/single; b: other pane (also in A/B history); frames always synchronized");
-            lines.push_back("A/B: [/]: both grids; Y: link pan. One OUT: Y links grid + pan");
+            lines.push_back("A/B: grid, pan, changed cells and scalar pages always linked");
+            lines.push_back("One OUT: Y toggles grid + pan linking");
             lines.push_back("r: reload current case; R: reload all; A/B list: s sort, f filter");
             lines.push_back("q: quit   ?: help   Esc: close dialog");
             extra_last_ = draw_document(s, lines, extra_page_);
@@ -3531,21 +3575,14 @@ class Application {
                 s.put(0, y++,
                       frame_caption(c, frame_index()) + "  " + (playing() ? "PLAY " : "PAUSE ") +
                           std::to_string(playback_->fps) + " fps");
-                if (!f->info.event.empty() || !f->action.empty())
+                // Align both grids and keep the same scalar fields on each page.
+                if (has_annotation() || (peer && peer->has_annotation()))
                     s.put(0, y++,
                           (f->info.event.empty() ? "" : "Event: " + f->info.event + "  ") + f->action);
                 if (!frame_refs_.empty()) {
                     const int available = std::max(0, bottom - y - 1);
-                    const int reserve =
-                        c.grids.empty()
-                            ? 0
-                            : std::min(std::max(0, available - 1),
-                                       c.grids[v.grid].options.cell_height + 3 +
-                                           (show_summaries_ && !c.grids[v.grid].options.col_summaries.empty()
-                                                ? static_cast<int>(std::min<std::size_t>(
-                                                      10000, c.grids[v.grid].options.col_summaries.size())) +
-                                                      1
-                                                : 0));
+                    const int reserve = std::min(std::max(0, available - 1),
+                                                 std::max(grid_reserve(), peer ? peer->grid_reserve() : 0));
                     const int rows = std::min(scalar_rows(frame_refs_.size(), width), available - reserve);
                     const auto pages =
                         draw_scalars(s, 0, y + 1, width, rows, config_, c, f, frame_refs_, v.scalar_page);
@@ -3696,13 +3733,14 @@ struct ScoreDifference {
         return out;
     }
 };
-// Panes share playback. A/B grid selection follows names; pan linking is optional.
+// A/B always links matching grids. Two views of one OUT can be linked with Y.
 class Workbench {
     const AppConfig &config_;
     std::vector<CaseData> &a_, &b_;
     std::shared_ptr<Playback> playback_;
     std::array<std::unique_ptr<Application>, 2> panes_;
-    bool ab_, split_, link_views_ = false, listing_ = false;
+    const bool ab_;
+    bool split_, link_views_, listing_ = false;
     enum class Dialog { None, Help, Details } dialog_ = Dialog::None;
     std::size_t dialog_offset_ = 0, dialog_last_ = 0;
     std::size_t active_ = 0;
@@ -3798,31 +3836,33 @@ class Workbench {
     void select(std::size_t i) {
         for (auto &pane : panes_)
             pane->select(i);
-        if (ab_ || link_views_)
+        if (link_views_)
             sync_grid();
     }
-    void sync_grid() {
-        const auto &source = data(active_)[panes_[active_]->selected()];
-        const auto &target = data(1 - active_)[panes_[1 - active_]->selected()];
-        const auto view = panes_[active_]->view();
-        if (source.grids.empty())
+    void sync_grid(bool reset_pan = false) {
+        auto &active = *panes_[active_];
+        auto &other = *panes_[1 - active_];
+        const auto &source = data(active_)[active.selected()].grids;
+        const auto &target = data(1 - active_)[other.selected()].grids;
+        if (source.empty())
             return;
-        auto v = panes_[1 - active_]->view();
-        auto it = std::find_if(target.grids.begin(), target.grids.end(),
-                               [&](const auto &g) { return g.name == source.grids[view.grid].name; });
-        if (it == target.grids.end()) {
-            status_ = "Other pane has no grid named " + source.grids[view.grid].name;
+        const auto view = active.view();
+        const auto &name = source[view.grid].name;
+        auto v = other.view();
+        if (ab_ && !reset_pan && !target.empty() && target[v.grid].name == name) {
+            active.sync_pan(other);
             return;
         }
-        const auto grid = static_cast<std::size_t>(it - target.grids.begin());
-        if (v.grid != grid)
-            v.row = v.col = 0;
-        v.grid = grid;
-        if (link_views_) {
-            v.row = view.row;
-            v.col = view.col;
+        const auto it =
+            std::find_if(target.begin(), target.end(), [&](const auto &g) { return g.name == name; });
+        if (it == target.end()) {
+            status_ = "Other pane has no grid named " + name;
+            return;
         }
-        panes_[1 - active_]->set_view(v);
+        v.grid = static_cast<std::size_t>(it - target.begin());
+        v.row = view.row;
+        v.col = view.col;
+        other.set_view(v);
     }
 
   public:
@@ -3836,7 +3876,7 @@ class Workbench {
     };
     Workbench(const AppConfig &config, std::vector<CaseData> &a, std::vector<CaseData> &b)
         : config_(config), a_(a), b_(b), playback_(std::make_shared<Playback>(config.fps, a, b)),
-          ab_(!b.empty()), split_(ab_) {
+          ab_(!b.empty()), split_(ab_), link_views_(ab_) {
         for (std::size_t i = 0; i < 2; ++i)
             panes_[i] = std::make_unique<Application>(config_, data(i), playback_);
         refresh_list_columns();
@@ -3993,6 +4033,8 @@ class Workbench {
                 return true;
             }
             if (key == 'Y') {
+                if (ab_)
+                    return true;
                 link_views_ = !link_views_;
                 pause();
                 if (link_views_)
@@ -4018,14 +4060,20 @@ class Workbench {
         const bool was_detail = panes_[active_]->detail_mode();
         const bool dual = split_ && width >= 83 && height >= 13 && was_detail;
         const int left_width = (width - 1) / 2;
-        const int pane_width = dual ? (active_ ? width - left_width - 1 : left_width) : width;
-        const bool result =
-            panes_[active_]->key(key, std::max(1, height - (split_ || ab_ ? 1 : 0)), pane_width);
+        const int pane_width = dual ? (active_ && !ab_ ? width - left_width - 1 : left_width) : width;
+        auto &active = *panes_[active_];
+        auto &other = *panes_[1 - active_];
+        const auto old_grid = active.view().grid;
+        const bool result = active.key(key, std::max(1, height - (split_ || ab_ ? 1 : 0)), pane_width,
+                                       link_views_ ? &other : nullptr);
         if (selected() != old_case)
             select(selected());
-        else if (was_detail && (((ab_ || link_views_) && (key == '[' || key == ']')) ||
-                                (link_views_ && (key == 'w' || key == 'a' || key == 's' || key == 'd'))))
+        else if (link_views_ && was_detail && (key == '[' || key == ']'))
+            sync_grid(active.view().grid != old_grid);
+        else if (link_views_ && !ab_ && !was_detail && active.detail_mode())
             sync_grid();
+        if (ab_ && active.detail_mode())
+            other.sync_controls_from(active);
         return result;
     }
     Screen render(int width, int height) {
@@ -4047,7 +4095,7 @@ class Workbench {
                         "Default: name ascending; a/b best score first; diff descending (B-A)",
                         "m: full final scores, difference and all scalar values",
                         "u/o: scalar columns; r: reload this case; R: reload all",
-                        "DETAIL: b: focus; c: split/single; [/]: both grids; Y: link pan",
+                        "DETAIL: b: focus; c: split/single; [/] and wasd: both grids",
                         "HISTORY: b: other OUT, keep selected row; Enter: jump both panes",
                         "All frame moves and jumps are synchronized; shorter histories hold their last frame",
                         "q: quit; Esc: close"};
@@ -4155,18 +4203,24 @@ class Workbench {
         const bool dual = split_ && width >= 83 && height >= 13 && panes_[active_]->detail_mode();
         if (dual) {
             const int left = (width - 1) / 2;
-            out.blit(panes_[0]->render(left, height - 1), 0, 1);
-            out.blit(panes_[1]->render(width - left - 1, height - 1), left + 1, 1);
+            // One extra column can fit another scalar or grid cell in only one pane.
+            const int right = ab_ ? left : width - left - 1;
+            out.blit(panes_[0]->render(left, height - 1, ab_ ? panes_[1].get() : nullptr), 0, 1);
+            out.blit(panes_[1]->render(right, height - 1, ab_ ? panes_[0].get() : nullptr), left + 1, 1);
             for (int y = 1; y < height; ++y)
                 out.put(left, y, "|");
         } else
             out.blit(panes_[active_]->render(width, std::max(1, height - 1)), 0, 1);
+        // Drawing can clamp a page after a resize, including when the other pane is hidden.
+        if (ab_ && panes_[active_]->detail_mode()) {
+            const auto source = dual && data(active_)[selected()].frames.empty() ? 1 - active_ : active_;
+            panes_[1 - source]->sync_controls_from(*panes_[source]);
+        }
         out.put(0, 0,
                 std::string(ab_ ? "A/B" : "Two views") + "  Frame " +
                     std::to_string(playback_->position(selected())) + "/" +
-                    std::to_string(playback_->last(selected())) +
-                    "  focus=" + (active_ ? "B/right" : "A/left") +
-                    "  grid=" + (ab_ || link_views_ ? "linked" : "independent") +
+                    std::to_string(playback_->last(selected())) + "  focus=" +
+                    (active_ ? "B/right" : "A/left") + "  grid=" + (link_views_ ? "linked" : "independent") +
                     "  pan=" + (link_views_ ? "linked" : "independent") +
                     (panes_[active_]->history_mode() && ab_ ? "  b other OUT"
                      : panes_[active_]->detail_mode() ? (dual ? "  b focus  c single" : "  b switch  c split")
