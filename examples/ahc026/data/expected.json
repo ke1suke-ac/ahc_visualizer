@@ -1,0 +1,41 @@
+[
+  {
+    "name": "0000.txt",
+    "shortest": {
+      "operations": 367,
+      "cost": 1114,
+      "score": 8886
+    },
+    "later": {
+      "operations": 343,
+      "cost": 839,
+      "score": 9161
+    }
+  },
+  {
+    "name": "0001.txt",
+    "shortest": {
+      "operations": 366,
+      "cost": 1176,
+      "score": 8824
+    },
+    "later": {
+      "operations": 343,
+      "cost": 955,
+      "score": 9045
+    }
+  },
+  {
+    "name": "0002.txt",
+    "shortest": {
+      "operations": 369,
+      "cost": 1291,
+      "score": 8709
+    },
+    "later": {
+      "operations": 342,
+      "cost": 934,
+      "score": 9066
+    }
+  }
+]

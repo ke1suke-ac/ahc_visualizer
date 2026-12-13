@@ -1,0 +1,45 @@
+--- lib.original.hpp
++++ lib.hpp
+@@ -527,8 +527,13 @@
+     return input;
+ }
+ 
++namespace ahcvis_observer_detail {
++struct Noop { template<class... T> void operator()(const T&...) const noexcept {} };
++}
++
++template<class Observer>
+ inline std::tuple<std::int64_t, std::string, std::pair<double, std::vector<bool>>>
+-compute_score_details(const Input& input, std::span<const Move> out) {
++compute_score_details_observed(const Input& input, std::span<const Move> out, Observer&& observe) {
+     const std::size_t total = input.X + input.Y + input.Z;
+     std::vector<bool> done(total, false);
+     std::size_t sum = input.Z;
+@@ -537,6 +542,7 @@
+     }
+     auto [p1, q1, p2, q2] = out.front();
+     double time = 0.0;
++    observe(time, sum, std::as_const(p1), std::as_const(q1), std::as_const(p2), std::as_const(q2));
+     for (std::size_t turn = 1; turn < out.size(); ++turn) {
+         const auto& [p1n, q1n, p2n, q2n] = out[turn];
+         time += (std::max)(dist(p1, p1n) + dist(q1, q1n), dist(p2, p2n) + dist(q2, q2n));
+@@ -566,6 +572,7 @@
+         q1 = q1n;
+         p2 = p2n;
+         q2 = q2n;
++        observe(time, sum, std::as_const(p1), std::as_const(q1), std::as_const(p2), std::as_const(q2));
+     }
+     assert(sum <= total);
+     const double raw_score = sum == total && time <= 1e8
+@@ -573,6 +580,11 @@
+         : 1e6 * static_cast<double>(sum) / static_cast<double>(total);
+     return {masters2025_final_detail::rounded_integer(raw_score), std::string{},
+             {time, std::move(done)}};
++}
++
++inline std::tuple<std::int64_t, std::string, std::pair<double, std::vector<bool>>>
++compute_score_details(const Input& input, std::span<const Move> out) {
++    return compute_score_details_observed(input, out, ahcvis_observer_detail::Noop{});
+ }
+ 
+ inline std::pair<std::int64_t, std::string> compute_score(const Input& input, const Output& output) {

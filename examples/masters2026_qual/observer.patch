@@ -1,0 +1,39 @@
+--- lib.original.hpp
++++ lib.hpp
+@@ -605,9 +605,14 @@
+     std::vector<std::pair<std::size_t, std::size_t>> tail;
+ };
+ 
++namespace ahcvis_observer_detail {
++struct Noop { template<class... T> void operator()(const T&...) const noexcept {} };
++}
++
++template<class Observer>
+ inline std::tuple<std::int64_t, std::string,
+                   std::pair<std::vector<std::vector<bool>>, std::vector<Route>>>
+-compute_score_details(const Input& input, const Output& output) {
++compute_score_details_observed(const Input& input, const Output& output, Observer&& observe) {
+     std::vector<Route> routes;
+     for (const auto& robot : output.robots) {
+         auto visited = mat((std::numeric_limits<std::size_t>::max)(), input.N, input.N,
+@@ -619,6 +624,7 @@
+         std::size_t s = 0;
+         for (std::size_t t = 0;; ++t) {
+             route.emplace_back(i, j);
++            observe(routes.size(), t, i, j, d, s, visited[i][j][d][s]);
+             if (!setmin(visited[i][j][d][s], t)) {
+                 const auto begin = static_cast<std::ptrdiff_t>(visited[i][j][d][s]);
+                 routes.push_back(Route{
+@@ -694,6 +700,12 @@
+     return {score, std::string{}, {std::move(checked), std::move(routes)}};
+ }
+ 
++inline std::tuple<std::int64_t, std::string,
++                  std::pair<std::vector<std::vector<bool>>, std::vector<Route>>>
++compute_score_details(const Input& input, const Output& output) {
++    return compute_score_details_observed(input, output, ahcvis_observer_detail::Noop{});
++}
++
+ inline std::pair<std::int64_t, std::string> compute_score(const Input& input, const Output& output) {
+     auto [score, error, details] = compute_score_details(input, output);
+     if (!error.empty()) {

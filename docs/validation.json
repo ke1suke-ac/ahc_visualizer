@@ -1,0 +1,186 @@
+{
+  "status": "passed",
+  "environment": {
+    "os": "Debian GNU/Linux 13",
+    "python": "3.12.14"
+  },
+  "warning_flags": [
+    "-std=c++20",
+    "-Wall",
+    "-Wextra",
+    "-Wshadow",
+    "-Wconversion",
+    "-Wno-expansion-to-defined",
+    "-Werror"
+  ],
+  "matrix": [
+    {
+      "platform": "Linux GCC",
+      "compiler": "GCC 14.2",
+      "samples_and_templates": 18,
+      "unit_targets": 11,
+      "compiled_and_linked": true,
+      "executed": true
+    },
+    {
+      "platform": "Linux Clang",
+      "compiler": "Clang 19.1.7",
+      "targets": [
+        "ahc026",
+        "masters2026_qual",
+        "masters2025_qual_tour",
+        "tour_test",
+        "workbench_test"
+      ],
+      "compiled_and_linked": true,
+      "executed": true,
+      "tour_solutions": 24,
+      "tour_pty": "passed",
+      "workbench_pty": "passed",
+      "workbench_checks": 201
+    },
+    {
+      "platform": "Windows GCC",
+      "compiler": "MinGW-w64 GCC 14-posix",
+      "targets": [
+        "masters2025_qual_tour",
+        "workbench_test"
+      ],
+      "compiled_and_linked": true,
+      "executed": false
+    },
+    {
+      "platform": "Windows Clang",
+      "compiler": "Clang 19.1.7 / MinGW-w64",
+      "targets": [
+        "masters2025_qual_tour",
+        "workbench_test"
+      ],
+      "compiled_and_linked": true,
+      "executed": false
+    }
+  ],
+  "documentation_checks": {
+    "status": "passed",
+    "guides": 9,
+    "cpp_blocks": 70,
+    "cli_options": 15,
+    "grid_fields": 15,
+    "samples": 16
+  },
+  "native_regression": {
+    "compiler": "GCC 14.2",
+    "status": "passed",
+    "execution": "python3 tests/run_tests.py --no-build --pty",
+    "unit_targets": 11,
+    "masters_score_comparisons": 55,
+    "generated_contest_cases": 24,
+    "generated_grid_feature_cases": 9,
+    "gallery_cases": 40,
+    "ahc026_ab_solutions": 6,
+    "tour_ab_solutions": 24,
+    "sampling_cases": 16,
+    "integer_score_difference_cases": 1000,
+    "headless_interrupt_exit_code": 130,
+    "pty_scripts": [
+      "pty_test.py",
+      "feature_pty.py",
+      "japanese_pty.py",
+      "workbench_pty.py",
+      "summary_pty.py",
+      "tour_pty.py"
+    ],
+    "workbench_checks": 201
+  },
+  "not_executed": [
+    "Windows binaries",
+    "Windows native terminal",
+    "Ubuntu/WSL native terminal",
+    "non-Japanese terminal environments"
+  ],
+  "source_sha256": {
+    "README.md": "be6bf94833a47a362f222fc95913ccc027de6523f517774362cb254c4a1f1bd9",
+    "ahc_visualizer.hpp": "f75c22b5c2eb0aa4f3eb5adaff7f883c45c943757a6331f74cf4e49c73db9fa2",
+    "build.py": "c166177e54ab32891edb391cd614a6c5a32ac98a604594bb8a590000e6568bf7",
+    "docs/CUSTOMIZE.md": "78310a4011e5f1e2484b289e453271f88f897e4aacc67fa3e12f32b230e762fd",
+    "docs/EXAMPLES.md": "ce657a670e3d0a3ee892efd71a872f3366ba6cbaf8f5d851caf00640cc1fc5e4",
+    "docs/FEATURES.md": "1aad5ce4aa145edd388530650fdb7da9f305bf9772b2070c81af76ceb5be47a1",
+    "docs/JAPANESE.md": "af6b6285564966108e43000abdcd98faf266874cfc12380a6dc1ce398b3d5760",
+    "docs/OPERATIONS.md": "a8560d2a9f8d2507bfae5681ae6998bf451efd502fc0f71f87cb9ba2ec211f7f",
+    "docs/SAMPLE_DATA.md": "d4153985bfb4d4e27c2fdc18061c0e436b51117bfce7addd6b8583551f67a96b",
+    "docs/TESTING.md": "e1dac3d4f4df288fe5f013afa6e1640c296177cda3e8ca28bb7a5160e0a52e1d",
+    "examples/ahc026/problem.cpp": "1e6abc1bdb691e253ccafad42e739e1279a663b519ff3e4bb6d8390bb12a0bba",
+    "examples/ahc034/problem.cpp": "b12ed0390ffc63b02302e8f6bf256d95eca262ddad5b1f592d804dd5c5d9508a",
+    "examples/ahc050/problem.cpp": "a8ba0f7bc6aa4e92c0ee6aff5c86a4b584918fb28c8620848dff1c94da22733b",
+    "examples/case_gallery/problem.cpp": "21df9fbd8307c0e446f68a0ab957132a48ed42247f96067c20e697b4368cde21",
+    "examples/composite_cells/problem.cpp": "fe1796905ec197315e1544e2e931250d314d9ab9613055da6d14851b32dff123",
+    "examples/grid_features/problem.cpp": "e1dcd8f696a082b1901b4321cadd71708ccb85555196cd70702e95d59374e706",
+    "examples/grid_summaries/problem.cpp": "83e1ed985f65bf5725afa8bb541dec631d77652235b06e96c76403d17b79a2dd",
+    "examples/japanese/problem.cpp": "33f719382d005f8240351732c02c9f5d1720bd02beb502029b329b28982f26f4",
+    "examples/masters2024_final/problem.cpp": "e76df72bcd3694e235f7eb3d575be242b0762d92d510a483cda35d32467f3faf",
+    "examples/masters2024_qual/problem.cpp": "fa1ea2e439660a92b4af1c1df82e303c3e92c828fb01550fd3d5a6519a153bbe",
+    "examples/masters2025_final/problem.cpp": "63ecd944cf9b69cc3fd89f9d791c968de37d4e450472b561dd741470751aae6d",
+    "examples/masters2025_qual/problem.cpp": "04ae8cb34fd76d7deca566faeffe199917c418969de7d18a57f1b8f9c499907b",
+    "examples/masters2025_qual_tour/README.md": "19549095da33e215fafde5cadb918c60efba65346d24a38acb19e77c814d08ef",
+    "examples/masters2025_qual_tour/generate.py": "0cee33da774f88a53783b05f50cada8f55c0d7da61a57cd53a69c807f987034b",
+    "examples/masters2025_qual_tour/problem.cpp": "2a4a837b81b3c3bd7f3419eeed92a74f0e1580796f895fd85f4046af4dcd12b8",
+    "examples/masters2025_qual_tour/session.py": "5a9a4c4ba96a8614bf7a5c8e72cbc6f4c19dd29634b6cd1f2846336a9bc3de2d",
+    "examples/masters2026_final/problem.cpp": "b4eb0cc7a2af1391d33cb6074ce7a2f767de2cc7cf0831307b845f0b96b2665c",
+    "examples/masters2026_qual/problem.cpp": "70b5084d40e1db4d6b7439d0f6bb84080a72f8f212dbd749943ba53340d0d4b8",
+    "examples/scalar_features/problem.cpp": "0d9b15a574106e88fd602642558b9d9f8c595013ce5fea16630460922158fd06",
+    "templates/grid.cpp": "9840172140c58841552167563ffee1d6e5696b5a237cdcfb642b9f51b281974a",
+    "templates/scalars.cpp": "a9aa8679f74d66838ab776ddb0d3529f4922c188dae38b7dcfb62f2b680fc648",
+    "tests/check_docs.py": "475a5b5e3ca54c5a3aced5142a9ba5fc5424f3fe05d8e7be9a08062d6a16d64e",
+    "tests/check_tour.py": "f59649c2e92808e1c5f4e093762df3107d2c35b6878611c6b106630b743b5d59",
+    "tests/run_tests.py": "13f12aeaab462694b55eb065b7388661235b467f91ca20e3ad3da45a8cf4d7d6",
+    "tests/tour.cpp": "80fcae8a0e5bcab8f237a8f68596c68da1c9b71a8cb10415a30575b07cb2bb3a",
+    "tests/tour_pty.py": "2bf7bdf9bb40de05078fcdec541188c4586acff5c5e087d0d54838c2aecf0175",
+    "tests/workbench.cpp": "cee17304af2f3b95318e2a2c48d3643079da1f41e52ce0732aac0179fd9a1521",
+    "tests/workbench_pty.py": "7a926fb336674d0dd371e32b98f7eb5e0d8f9d74ecb8271d5f7d2acf3a21e286"
+  },
+  "tour": {
+    "first_case": "00_C_seed0.txt",
+    "first_case_initial_rocks": 200,
+    "static_scalars": 3,
+    "dynamic_scalars": 7,
+    "grids": [
+      "洞窟",
+      "滞在回数",
+      "初期配置"
+    ],
+    "cases": 12,
+    "valid_solutions": 24,
+    "baseline_scores": "passed",
+    "data_regeneration": "passed",
+    "markers": "current position only",
+    "pty": {
+      "status": "passed",
+      "observed": [
+        "paired frames/playback, focus/split, grids/pan, summaries, inspection, events/history",
+        "A/B table, filters, sorting, search, resize",
+        "single-OUT table/cards, sorting, two views, scalar pages, minimum size",
+        "cave glyphs in both width modes, terrain visibility, three-grid navigation",
+        "reload current/all, add case, preserve prior results on failure, validity/error filters",
+        "custom page step, sampling, turn lookup, Ctrl+C terminal restoration"
+      ]
+    }
+  },
+  "ab_list_checks": {
+    "static_columns": "One shared column when every loaded case has equal A/B values; otherwise A/B columns for that scalar in every row",
+    "comparison_scope": "All loaded cases, before search and filtering",
+    "unset_values": "One side unset differs; both sides unset match; the unset side displays -",
+    "numeric_equality": "Compare before display rounding; preserve 64-bit integer precision; equal mixed numeric types match",
+    "nan_values": "Both NaN match; NaN and unset differ",
+    "dynamic_columns": [
+      "A",
+      "B"
+    ],
+    "show_in_list": "passed",
+    "search_filter_stability": "passed",
+    "reload_reclassification": "passed",
+    "candidate_removal": "passed",
+    "pagination_and_resize": "passed",
+    "detail_values": "passed",
+    "native_pty": "passed"
+  }
+}

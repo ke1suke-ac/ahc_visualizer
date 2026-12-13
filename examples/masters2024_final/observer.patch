@@ -1,0 +1,52 @@
+--- lib.original.hpp
++++ lib.hpp
+@@ -1011,17 +1011,30 @@
+     }
+ };
+ 
++namespace ahcvis_observer_detail {
++struct Noop { template<class... T> void operator()(const T&...) const noexcept {} };
++}
++
++template<class Observer>
++inline std::tuple<std::int64_t, std::string, std::tuple<P, P, std::vector<bool>>>
++compute_score_details_observed(const Input& input, std::span<const std::tuple<char, std::int64_t, std::int64_t>> output, Observer&& observe) {
++    Sim sim(input);
++    observe(std::as_const(sim));
++    for (const auto& [move, x, y] : output) {
++        sim.query(input, move, x, y);
++        observe(std::as_const(sim));
++    }
++    return {sim.score, std::string(), {sim.p, sim.v, std::move(sim.visited)}};
++}
++
+ inline std::tuple<std::int64_t, std::string, std::tuple<P, P, std::vector<bool>>>
+ compute_score_details(const Input& input, std::span<const std::tuple<char, std::int64_t, std::int64_t>> output) {
+-    Sim sim(input);
+-    for (const auto& [move, x, y] : output) {
+-        sim.query(input, move, x, y);
+-    }
+-    return {sim.score, std::string(), {sim.p, sim.v, std::move(sim.visited)}};
+-}
+-
+-inline std::pair<std::int64_t, std::string> compute_score(const Input& input, const Output& output) {
+-    auto [score, error, details] = compute_score_details(input, output.out);
++    return compute_score_details_observed(input, output, ahcvis_observer_detail::Noop{});
++}
++
++template<class Observer>
++inline std::pair<std::int64_t, std::string> compute_score_observed(const Input& input, const Output& output, Observer&& observe) {
++    auto [score, error, details] = compute_score_details_observed(input, output.out, std::forward<Observer>(observe));
+     const auto& visited = std::get<2>(details);
+     if (std::any_of(visited.begin(), visited.end(), [](bool value) { return !value; })) {
+         error = "Unexpected EOF";
+@@ -1030,6 +1043,9 @@
+         score = 0;
+     }
+     return {score, std::move(error)};
++}
++inline std::pair<std::int64_t, std::string> compute_score(const Input& input, const Output& output) {
++    return compute_score_observed(input, output, ahcvis_observer_detail::Noop{});
+ }
+ 
+ inline Result<std::string> read_line(std::istream& output, bool local, std::ostream& log = std::cout) {

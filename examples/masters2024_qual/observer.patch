@@ -1,0 +1,47 @@
+--- lib.original.hpp
++++ lib.hpp
+@@ -1757,14 +1757,20 @@
+                std::pair<std::size_t, std::size_t>,
+                std::pair<std::size_t, std::size_t>>>;
+ 
+-inline ScoreDetails compute_score_details(
++namespace ahcvis_observer_detail {
++struct Noop { template<class... T> void operator()(const T&...) const noexcept {} };
++}
++
++template<class Observer>
++inline ScoreDetails compute_score_details_observed(
+     const Input& input,
+     std::tuple<std::size_t, std::size_t, std::size_t, std::size_t> start,
+-    std::span<const std::tuple<bool, std::size_t, std::size_t>> out) {
++    std::span<const std::tuple<bool, std::size_t, std::size_t>> out, Observer&& observe) {
+     auto a = input.a;
+     std::pair<std::size_t, std::size_t> p1{std::get<0>(start), std::get<1>(start)};
+     std::pair<std::size_t, std::size_t> p2{std::get<2>(start), std::get<3>(start)};
+     const std::int64_t before = compute_diff(input, a);
++    observe(std::as_const(a), std::as_const(p1), std::as_const(p2));
+     for (const auto& [do_swap, dir1, dir2] : out) {
+         if (do_swap) {
+             std::swap(a.at(p1.first).at(p1.second), a.at(p2.first).at(p2.second));
+@@ -1783,6 +1789,7 @@
+             p2.first += DIJ[dir2].first;
+             p2.second += DIJ[dir2].second;
+         }
++        observe(std::as_const(a), std::as_const(p1), std::as_const(p2));
+     }
+     const std::int64_t after = compute_diff(input, a);
+     const double rounded = std::round(1.0e6 * (std::log2(static_cast<double>(before)) -
+@@ -1798,6 +1805,13 @@
+     return {score, std::string{}, {std::move(a), p1, p2}};
+ }
+ 
++inline ScoreDetails compute_score_details(
++    const Input& input,
++    std::tuple<std::size_t, std::size_t, std::size_t, std::size_t> start,
++    std::span<const std::tuple<bool, std::size_t, std::size_t>> out) {
++    return compute_score_details_observed(input, start, out, ahcvis_observer_detail::Noop{});
++}
++
+ inline std::pair<std::int64_t, std::string> compute_score(const Input& input, const Output& out) {
+     auto details = compute_score_details(input, out.start, out.out);
+     auto& score = std::get<0>(details);

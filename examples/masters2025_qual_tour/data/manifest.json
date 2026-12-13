@@ -1,0 +1,278 @@
+[
+  {
+    "file": "00_C_seed0.txt",
+    "variant": "C",
+    "seed": 0,
+    "in_sha256": "32647689a646cb4287152befe380913d41feca6e868743f6a1e51b10c9070cb5",
+    "out_sha256": "e14a9c0357d968460eb86dd3d7f60a1e80d482a659494341c2daf49937744af8",
+    "out_score": 3870915,
+    "out_turns": 1367,
+    "out_operations": {
+      "1": 683,
+      "2": 675,
+      "3": 9
+    },
+    "out_b_sha256": "776af55a64c6317029997cd6bf240cf23e670fa4c70aa9adde205f1cc0ba614b",
+    "out_b_score": 3933463,
+    "out_b_turns": 1309,
+    "out_b_operations": {
+      "1": 650,
+      "2": 650,
+      "3": 9
+    },
+    "winner": "B"
+  },
+  {
+    "file": "01_C_seed2.txt",
+    "variant": "C",
+    "seed": 2,
+    "in_sha256": "db17d32b21e8301aef95b39972911d186aa78d265c63ae0c3ed4cdbb72da85b3",
+    "out_sha256": "5658d65caffb89c25bd829f541ef6bc41c9dea2b6d9f6f6c2655fc8e4644d134",
+    "out_score": 3357714,
+    "out_turns": 1951,
+    "out_operations": {
+      "1": 975,
+      "2": 961,
+      "3": 15
+    },
+    "out_b_sha256": "febd13f4524751cc2c23c5125f53de6b241ece3438aa2f063a9faa465534673f",
+    "out_b_score": 3366615,
+    "out_b_turns": 1939,
+    "out_b_operations": {
+      "1": 963,
+      "2": 961,
+      "3": 15
+    },
+    "winner": "B"
+  },
+  {
+    "file": "02_C_seed4.txt",
+    "variant": "C",
+    "seed": 4,
+    "in_sha256": "ca8e5f296d62702adaf261099510aea92cb0d48417f3720a5f1426bba5f8b158",
+    "out_sha256": "e88754895135bec408ef7dbf379c68a0795dc6c704d75d35376e734ab98db947",
+    "out_score": 4561494,
+    "out_turns": 847,
+    "out_operations": {
+      "1": 420,
+      "2": 420,
+      "3": 7
+    },
+    "out_b_sha256": "2ea07dc3f055b5c4d873bf543080e735fb0b36d2cd0a264fd669c20c8421cf06",
+    "out_b_score": 4553003,
+    "out_b_turns": 852,
+    "out_b_operations": {
+      "1": 419,
+      "2": 425,
+      "3": 8
+    },
+    "winner": "A"
+  },
+  {
+    "file": "03_C_日本語 空白.txt",
+    "variant": "C",
+    "seed": 11,
+    "in_sha256": "88f58f466642a1efbf208cd7cb9a6a22fe5a991df2b941c5e1b1a6aac3fc60fe",
+    "out_sha256": "d0011080540107cf10dee88517dfe7e15b5bd9fbeee1a2a02f78b4d284828720",
+    "out_score": 2737447,
+    "out_turns": 2999,
+    "out_operations": {
+      "1": 1468,
+      "2": 1508,
+      "3": 23
+    },
+    "out_b_sha256": "cbeccbbdd25dab71f25731d58779a9a0b70d4574f1fa9019aff96dd5d00c1f38",
+    "out_b_score": 2686870,
+    "out_b_turns": 3106,
+    "out_b_operations": {
+      "1": 1431,
+      "2": 1649,
+      "3": 26
+    },
+    "winner": "A"
+  },
+  {
+    "file": "04_B_seed0.txt",
+    "variant": "B",
+    "seed": 0,
+    "in_sha256": "9e3b533dad6f4cd08d3d419598b2e054733ab961dda45eea0cd6576e8b56dda9",
+    "out_sha256": "f4dfee348b0f5c5c8afcc03beabe89ca07c618a91e22905ebcd52adc60771e44",
+    "out_score": 4072179,
+    "out_turns": 1189,
+    "out_operations": {
+      "1": 471,
+      "2": 711,
+      "3": 7
+    },
+    "out_b_sha256": "1b83f62d9ec7bb1899fd3431c2a5b2a0c58837e34d4128cd06c494107a1405bb",
+    "out_b_score": 4094187,
+    "out_b_turns": 1171,
+    "out_b_operations": {
+      "1": 451,
+      "2": 713,
+      "3": 7
+    },
+    "winner": "B"
+  },
+  {
+    "file": "05_B_seed1.txt",
+    "variant": "B",
+    "seed": 1,
+    "in_sha256": "dc29ddbdfd0183bec6d63c1a261a5088694374bae415fc17d3578a71900222f4",
+    "out_sha256": "7740c8d5e6ad24b2b5d5714a9cceb37aa9a6796b14b9b747119c25625db5ce5e",
+    "out_score": 4003467,
+    "out_turns": 1247,
+    "out_operations": {
+      "1": 486,
+      "2": 759,
+      "3": 2
+    },
+    "out_b_sha256": "1be428db6a1780380a17a6e15398e8e2f5490582583f635e81c7e7bdb8d7ecfe",
+    "out_b_score": 4094187,
+    "out_b_turns": 1171,
+    "out_b_operations": {
+      "1": 425,
+      "2": 743,
+      "3": 3
+    },
+    "winner": "B"
+  },
+  {
+    "file": "06_B_seed2.txt",
+    "variant": "B",
+    "seed": 2,
+    "in_sha256": "8736c8cb09ef133385e8aae1c527bef832d7ea9b66f1ce6bf86ec112df20f11e",
+    "out_sha256": "2dc7b1270d46c6a75650856bdd6d1b9b30473a8b660a4b9fee24a2123a6fee14",
+    "out_score": 3964658,
+    "out_turns": 1281,
+    "out_operations": {
+      "1": 505,
+      "2": 773,
+      "3": 3
+    },
+    "out_b_sha256": "ae08a831d5d6a118735ba2abba48bc32c831c79ad61284d8cfde8500dde3a642",
+    "out_b_score": 4061300,
+    "out_b_turns": 1198,
+    "out_b_operations": {
+      "1": 465,
+      "2": 725,
+      "3": 8
+    },
+    "winner": "B"
+  },
+  {
+    "file": "07_B_seed33.txt",
+    "variant": "B",
+    "seed": 33,
+    "in_sha256": "5f34803bba996f9696378093c741290ce505a93bfdd4859437a4aa3082820281",
+    "out_sha256": "014417eb7c8cb9936e6e5fd7846955e2c88cc4b55af8a8552099a6cea46adc45",
+    "out_score": 4017417,
+    "out_turns": 1235,
+    "out_operations": {
+      "1": 462,
+      "2": 768,
+      "3": 5
+    },
+    "out_b_sha256": "92a7f396c324b10f449ad3f84195f0991f7dbbc8aa0e8592952082cbb637fa64",
+    "out_b_score": 4000000,
+    "out_b_turns": 1250,
+    "out_b_operations": {
+      "1": 477,
+      "2": 768,
+      "3": 5
+    },
+    "winner": "A"
+  },
+  {
+    "file": "08_A_seed0.txt",
+    "variant": "A",
+    "seed": 0,
+    "in_sha256": "c7d07a45eac92ef2d3b4ef7913f1a587033768bd74624bd7103ca58d8e9e37cd",
+    "out_sha256": "6befc9c183e6f0b11b57d4c374fe98b259b86df0ae01fcb8ba226b94220cd4ba",
+    "out_score": 4263958,
+    "out_turns": 1041,
+    "out_operations": {
+      "1": 507,
+      "2": 531,
+      "3": 3
+    },
+    "out_b_sha256": "0e75be33ebdc695ba7a5f854c5edb3327657f6edecc46d7e2ade0c0e2ed6ce24",
+    "out_b_score": 4263958,
+    "out_b_turns": 1041,
+    "out_b_operations": {
+      "1": 507,
+      "2": 531,
+      "3": 3
+    },
+    "winner": "tie"
+  },
+  {
+    "file": "09_A_seed1.txt",
+    "variant": "A",
+    "seed": 1,
+    "in_sha256": "a29dac14a98f6f1749a561bc3af6a0f854714b8d24c0b1e3f0f98fbb4edebda2",
+    "out_sha256": "f353c4fb9c9d62710636bb557fd47335d041ce06b762b895e5c8c5df94c3fe02",
+    "out_score": 4394411,
+    "out_turns": 951,
+    "out_operations": {
+      "1": 471,
+      "2": 479,
+      "3": 1
+    },
+    "out_b_sha256": "7b17631ae8ef4a40ca03e87353137605aba42ff59787a719e8b43595dcf2116e",
+    "out_b_score": 4394411,
+    "out_b_turns": 951,
+    "out_b_operations": {
+      "1": 471,
+      "2": 479,
+      "3": 1
+    },
+    "winner": "tie"
+  },
+  {
+    "file": "10_A_seed2.txt",
+    "variant": "A",
+    "seed": 2,
+    "in_sha256": "19f98089a06a72764ed2fbdd4aeab1feb1a630188bf9b2151441663a540637dd",
+    "out_sha256": "83c91a58b678c3b4f77fd3e6977133cd1f777a87c5654569e2aac98caf53e059",
+    "out_score": 4329160,
+    "out_turns": 995,
+    "out_operations": {
+      "1": 493,
+      "2": 499,
+      "3": 3
+    },
+    "out_b_sha256": "11e5112ef761c87d31ac36a68a3be1e1c627917bb66c87a4375f967848a79511",
+    "out_b_score": 4329160,
+    "out_b_turns": 995,
+    "out_b_operations": {
+      "1": 493,
+      "2": 499,
+      "3": 3
+    },
+    "winner": "tie"
+  },
+  {
+    "file": "11_A_seed3.txt",
+    "variant": "A",
+    "seed": 3,
+    "in_sha256": "eba493757cba5a54825edc941300c7fce037e76c237de55ce22b141022fe39a0",
+    "out_sha256": "dbf67bc47120809f8aeb6af3c953f99315b4257a2013345b233b8e9472f27602",
+    "out_score": 4490051,
+    "out_turns": 890,
+    "out_operations": {
+      "1": 442,
+      "2": 446,
+      "3": 2
+    },
+    "out_b_sha256": "9b6c04a91f0bc08f0a8fff9bc041ecd01d203893583985c555a368a88706447c",
+    "out_b_score": 4490051,
+    "out_b_turns": 890,
+    "out_b_operations": {
+      "1": 442,
+      "2": 446,
+      "3": 2
+    },
+    "winner": "tie"
+  }
+]

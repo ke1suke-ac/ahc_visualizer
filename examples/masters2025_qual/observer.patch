@@ -1,0 +1,43 @@
+--- lib.original.hpp
++++ lib.hpp
+@@ -682,8 +682,13 @@
+     throw std::invalid_argument("Unknown problem: " + std::string(problem));
+ }
+ 
++namespace ahcvis_observer_detail {
++struct Noop { template<class... T> void operator()(const T&...) const noexcept {} };
++}
++
++template<class Observer>
+ inline std::tuple<std::int64_t, std::string, std::monostate>
+-compute_score_details(const Input& input, std::span<const Action> out) {
++compute_score_details_observed(const Input& input, std::span<const Action> out, Observer&& observe) {
+     auto cs = input.cs;
+     std::pair<std::size_t, std::size_t> position{0, 0};
+     std::size_t K = 0;
+@@ -698,6 +703,7 @@
+             }
+         }
+     }
++    observe(std::as_const(cs), std::as_const(position), K, A);
+     for (std::size_t turn = 0; turn < out.size(); ++turn) {
+         const auto [delta_row, delta_column] = DIJ.at(out[turn].direction);
+         const auto error = [turn](std::string message)
+@@ -768,11 +774,17 @@
+                 break;
+             }
+         }
++        observe(std::as_const(cs), std::as_const(position), K, A);
+     }
+     const double score = A == K
+         ? 1e6 * (1.0 + std::log2(1e4 / static_cast<double>(out.size())))
+         : 1e6 * static_cast<double>(A) / static_cast<double>(K);
+     return {ore_rolling_detail::rounded_score(score), std::string{}, {}};
++}
++
++inline std::tuple<std::int64_t, std::string, std::monostate>
++compute_score_details(const Input& input, std::span<const Action> out) {
++    return compute_score_details_observed(input, out, ahcvis_observer_detail::Noop{});
+ }
+ 
+ inline std::pair<std::int64_t, std::string>

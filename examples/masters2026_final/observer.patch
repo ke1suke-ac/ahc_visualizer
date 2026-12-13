@@ -1,0 +1,39 @@
+--- lib.original.hpp
++++ lib.hpp
+@@ -632,9 +632,15 @@
+     }
+ }
+ 
++namespace ahcvis_observer_detail {
++struct Noop { template<class... T> void operator()(const T&...) const noexcept {} };
++}
++
++template<class Observer>
+ inline std::tuple<std::int64_t, std::string, Canvases>
+-compute_score_details(const Input& input, std::span<const Action> actions) {
++compute_score_details_observed(const Input& input, std::span<const Action> actions, Observer&& observe) {
+     auto canvases = mat(std::size_t{0}, input.K, input.N, input.N);
++    observe(std::as_const(canvases));
+     for (const auto& action : actions) {
+         if (const auto* paint = std::get_if<Action::Paint>(&action.value)) {
+             canvases.at(paint->k).at(paint->i).at(paint->j) = paint->c;
+@@ -654,6 +660,7 @@
+             const auto& cleared = std::get<Action::Clear>(action.value);
+             canvases.at(cleared.k) = mat(std::size_t{0}, input.N, input.N);
+         }
++        observe(std::as_const(canvases));
+     }
+     if (canvases.at(0) != input.g) {
+         return {0, "Not finished", std::move(canvases)};
+@@ -668,6 +675,11 @@
+     return {converted_detail::round_to_int64(score), std::string{}, std::move(canvases)};
+ }
+ 
++inline std::tuple<std::int64_t, std::string, Canvases>
++compute_score_details(const Input& input, std::span<const Action> actions) {
++    return compute_score_details_observed(input, actions, ahcvis_observer_detail::Noop{});
++}
++
+ inline std::pair<std::int64_t, std::string> compute_score(const Input& input, const Output& output) {
+     auto [score, error, canvases] = compute_score_details(input, output.out);
+     if (!error.empty()) {
